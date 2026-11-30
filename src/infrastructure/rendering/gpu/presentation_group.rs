@@ -4,6 +4,11 @@ use std::{
     rc::{Rc, Weak},
 };
 use vjay_application::ports::PortResult;
+use vjay_application::preferences::PreviewFrameRates;
+mod pacing;
+use pacing::PreviewPacer;
+#[cfg(test)]
+mod tests;
 
 /// One renderer and one queue feed the editor and independent output windows.
 /// Window views own extra surfaces; weak registrations remove closed windows.
@@ -20,6 +25,8 @@ pub struct PresentationGroup {
     nodes: Vec<NodeSurface>,
     node_factory: Option<Box<dyn super::presentation::NodePreviewFactory>>,
     nodes_hidden: bool,
+    preview_rates: PreviewFrameRates,
+    program_pacing: PreviewPacer,
 }
 impl PresentationGroup {
     pub fn new(primary: Box<dyn GpuPresentation>) -> Self {
@@ -33,6 +40,8 @@ impl PresentationGroup {
             nodes: Vec::new(),
             node_factory: None,
             nodes_hidden: false,
+            preview_rates: PreviewFrameRates::default(),
+            program_pacing: PreviewPacer::new(PreviewFrameRates::default().program),
         }
     }
     pub fn set_node_factory(&mut self, factory: Box<dyn super::presentation::NodePreviewFactory>) {
@@ -60,8 +69,25 @@ struct NodeSurface {
     id: vjay_domain::graph::NodeId,
     preview: Box<dyn GpuPresentation>,
     visible: bool,
+    pacing: PreviewPacer,
 }
 impl GpuPresentation for PresentationGroup {
+    fn set_preview_frame_rates(&mut self, rates: PreviewFrameRates) {
+        self.preview_rates = rates;
+        self.program_pacing.set_limit(rates.program);
+        for node in &mut self.nodes {
+            node.pacing.set_limit(rates.nodes);
+        }
+    }
+    fn abort_frame(&mut self) {
+        self.primary.abort_frame();
+        for node in &mut self.nodes {
+            node.preview.abort_frame();
+        }
+        for output in self.outputs.iter().filter_map(|(_, p)| p.upgrade()) {
+            output.borrow_mut().abort_frame();
+        }
+    }
     fn set_vsync(&mut self, enabled: bool) {
         self.vsync = enabled;
         self.primary.set_vsync(false);
@@ -139,6 +165,7 @@ impl GpuPresentation for PresentationGroup {
                     id: *id,
                     preview,
                     visible: false,
+                    pacing: PreviewPacer::new(self.preview_rates.nodes),
                 }
             };
             surface.preview.prepare(device, image)?;
@@ -169,8 +196,13 @@ impl GpuPresentation for PresentationGroup {
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
     ) -> PortResult<()> {
-        if let Some(node) = self.nodes.get_mut(index) {
+        if let Some(node) = self.nodes.get_mut(index)
+            && node.visible
+            && !self.nodes_hidden
+            && node.pacing.due(std::time::Instant::now())
+        {
             node.preview.encode(device, encoder)?;
+            node.pacing.updated(std::time::Instant::now());
         }
         Ok(())
     }
@@ -202,7 +234,10 @@ impl GpuPresentation for PresentationGroup {
         encoder: &mut wgpu::CommandEncoder,
     ) -> PortResult<()> {
         self.outputs.retain(|(_, output)| output.strong_count() > 0);
-        self.primary.encode(device, encoder)?;
+        if self.program_pacing.due(std::time::Instant::now()) {
+            self.primary.encode(device, encoder)?;
+            self.program_pacing.updated(std::time::Instant::now());
+        }
         for output in self.outputs.iter().filter_map(|(_, p)| p.upgrade()) {
             output.borrow_mut().encode(device, encoder)?;
         }

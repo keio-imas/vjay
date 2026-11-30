@@ -12,6 +12,11 @@ Open **Settings** in the toolbar, or press **Cmd+,** / **Ctrl+,**.
 - **Video:** render width and height, requested frame rate, vertical sync, output display,
   and windowed or fullscreen output. Applying destination changes reopens existing Output
   windows; their graph connections and independent feeds are retained.
+- **Video → Editor previews:** separate frame rate limits for **Program** and **Node
+  previews**. Defaults are 60 Hz and 30 Hz. **Follow render rate** removes the additional
+  preview limit, so a 120 Hz render target also requests 120 Hz previews. A numeric limit
+  cannot make a preview update faster than the graph. Apply saves and updates these limits;
+  independent Output windows continue to use the render frame rate.
 - **General:** default file name proposed for new projects and Save As.
 
 **Apply** saves settings and keeps the window open. **Done** applies and closes it.

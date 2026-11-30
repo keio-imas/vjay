@@ -1,6 +1,6 @@
 use super::*;
 impl Editor {
-    pub(super) fn status_bar(&self, status: String) -> gpui::AnyElement {
+    pub(super) fn status_bar(&self, status: String, cx: &Context<Self>) -> gpui::AnyElement {
         let extent = self.session().extent();
         let project = self.session().project();
         let text = if status.is_empty() {
@@ -33,6 +33,27 @@ impl Editor {
                     .text_color(rgb(if status.is_empty() { MUTED } else { 0xe3b879 }))
                     .child(text),
             )
+            .when(self.render_error.as_deref().is_some(), |bar| {
+                bar.child(
+                    button("copy-render-error", "Copy error").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            if let Some(error) = this.render_error.as_deref() {
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                    error.to_owned(),
+                                ));
+                            }
+                        },
+                    )),
+                )
+                .child(
+                    button("dismiss-render-error", "Dismiss").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.render_error.clear();
+                            cx.notify();
+                        },
+                    )),
+                )
+            })
             .child(div().text_color(rgb(MUTED)).child(format!(
                 "{} nodes · {} connections",
                 project.graph.nodes().len(),

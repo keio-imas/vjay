@@ -27,6 +27,7 @@ pub struct VideoSettings {
     pub width: u32,
     pub height: u32,
     pub frame_rate: u32,
+    pub previews: PreviewFrameRates,
     pub display: String,
     pub fullscreen: bool,
     pub vsync: bool,
@@ -37,9 +38,26 @@ impl Default for VideoSettings {
             width: 1280,
             height: 720,
             frame_rate: 60,
+            previews: PreviewFrameRates::default(),
             display: String::new(),
             fullscreen: false,
             vsync: true,
+        }
+    }
+}
+/// Optional editor display limits. `None` follows the render clock without an
+/// additional limit; independent outputs always retain the render cadence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PreviewFrameRates {
+    pub program: Option<u32>,
+    pub nodes: Option<u32>,
+}
+impl Default for PreviewFrameRates {
+    fn default() -> Self {
+        Self {
+            program: Some(60),
+            nodes: Some(30),
         }
     }
 }
@@ -64,6 +82,14 @@ impl Preferences {
         crate::ports::Extent::new(self.video.width, self.video.height)?;
         if !(15..=240).contains(&self.video.frame_rate) {
             return Err("Frame rate must be 15–240 Hz".into());
+        }
+        for limit in [self.video.previews.program, self.video.previews.nodes]
+            .into_iter()
+            .flatten()
+        {
+            if !(15..=240).contains(&limit) {
+                return Err("Preview frame rate must be 15–240 Hz or follow render rate".into());
+            }
         }
         let a = &self.audio;
         if a.device.len() > 1024

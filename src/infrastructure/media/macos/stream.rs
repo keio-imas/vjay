@@ -166,7 +166,10 @@ impl crate::gpu::GpuVideoDecoder for NativeMovie {
         let fps = unsafe { ffi::vjay_movie_fps(self.handle.0) };
         // Normalized controls use f32. Snap only sub-frame rounding noise at
         // exact frame boundaries; do not round ordinary playback up a frame.
-        let key = (seconds.max(0.0) * fps + 1e-4).floor() as u64;
+        // Clamp after rounding: a time just before a loop can otherwise become
+        // the nonexistent frame at the exclusive end of the clip.
+        let frames = (self.duration() * fps - 1e-6).ceil().max(1.0) as u64;
+        let key = ((seconds.max(0.0) * fps + 1e-4).floor() as u64).min(frames - 1);
         if key != self.requested {
             self.wanted.store(key, Ordering::Release);
             unsafe { ffi::vjay_movie_request(self.handle.0, key) };

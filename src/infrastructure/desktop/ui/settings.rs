@@ -1,6 +1,6 @@
 use super::*;
 use std::collections::HashMap;
-use vjay_application::preferences::Preferences;
+use vjay_application::preferences::{Preferences, PreviewFrameRates};
 mod fields;
 mod form;
 
@@ -62,6 +62,21 @@ impl Settings {
             .value("frame_rate", cx)
             .parse()
             .map_err(|_| "Invalid frame rate")?;
+        let preview_rate = |key| {
+            let value = self.value(key, cx);
+            if value.is_empty() {
+                Ok(None)
+            } else {
+                value
+                    .parse()
+                    .map(Some)
+                    .map_err(|_| "Invalid preview frame rate")
+            }
+        };
+        p.video.previews = PreviewFrameRates {
+            program: preview_rate("program_preview_rate")?,
+            nodes: preview_rate("node_preview_rate")?,
+        };
         p.video.display = self.value("display", cx);
         p.video.fullscreen = self.value("fullscreen", cx) == "true";
         p.video.vsync = self.value("vsync", cx) == "true";
@@ -92,6 +107,20 @@ impl Editor {
             ("width", p.video.width.to_string()),
             ("height", p.video.height.to_string()),
             ("frame_rate", p.video.frame_rate.to_string()),
+            (
+                "program_preview_rate",
+                p.video
+                    .previews
+                    .program
+                    .map_or_else(String::new, |r| r.to_string()),
+            ),
+            (
+                "node_preview_rate",
+                p.video
+                    .previews
+                    .nodes
+                    .map_or_else(String::new, |r| r.to_string()),
+            ),
             ("display", p.video.display),
             ("fullscreen", p.video.fullscreen.to_string()),
             ("vsync", p.video.vsync.to_string()),

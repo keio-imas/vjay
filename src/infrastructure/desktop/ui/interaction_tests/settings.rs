@@ -1,4 +1,87 @@
 use super::*;
+
+#[gpui::test]
+fn preview_rate_menus_apply_independently_and_survive_reopening(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1440.0), px(940.0)));
+    cx.simulate_keystrokes("cmd-,");
+    let video = center(cx, "settings-tab-1");
+    cx.simulate_click(video, Modifiers::none());
+    let position = center(cx, "setting-frame_rate");
+    cx.simulate_event(gpui::ScrollEvent {
+        position,
+        delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-600.0))),
+        modifiers: Modifiers::none(),
+        touch_phase: gpui::TouchPhase::Moved,
+        source: gpui::ScrollSource::Pointer,
+    });
+    let program = center(cx, "setting-program_preview_rate");
+    cx.simulate_click(program, Modifiers::none());
+    let follow = center(cx, "settings-choice-program_preview_rate-0");
+    cx.simulate_click(follow, Modifiers::none());
+    assert_eq!(
+        cx.read(|cx| view
+            .read(cx)
+            .settings
+            .as_ref()
+            .unwrap()
+            .value("program_preview_rate", cx)),
+        "",
+        "Follow render rate must be selectable"
+    );
+    let nodes = center(cx, "setting-node_preview_rate");
+    cx.simulate_click(nodes, Modifiers::none());
+    let position = center(cx, "settings-choice-node_preview_rate-0");
+    cx.simulate_event(gpui::ScrollEvent {
+        position,
+        delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-200.0))),
+        modifiers: Modifiers::none(),
+        touch_phase: gpui::TouchPhase::Moved,
+        source: gpui::ScrollSource::Pointer,
+    });
+    let rate = center(cx, "settings-choice-node_preview_rate-6");
+    cx.simulate_click(rate, Modifiers::none());
+    assert_eq!(
+        cx.read(|cx| view
+            .read(cx)
+            .settings
+            .as_ref()
+            .unwrap()
+            .value("node_preview_rate", cx)),
+        "60",
+        "Numeric preview limits must be selectable"
+    );
+    let apply = center(cx, "apply-settings");
+    cx.simulate_click(apply, Modifiers::none());
+    let video = cx.read(|cx| view.read(cx).session().preferences().video.clone());
+    assert_eq!(video.previews.program, None);
+    assert_eq!(video.previews.nodes, Some(60));
+    assert_eq!(
+        video.frame_rate, 60,
+        "preview edits must not change the render rate"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("cmd-,");
+    assert_eq!(
+        cx.read(|cx| view
+            .read(cx)
+            .settings
+            .as_ref()
+            .unwrap()
+            .value("program_preview_rate", cx)),
+        ""
+    );
+    assert_eq!(
+        cx.read(|cx| view
+            .read(cx)
+            .settings
+            .as_ref()
+            .unwrap()
+            .value("node_preview_rate", cx)),
+        "60"
+    );
+}
+
 #[gpui::test]
 fn settings_shortcut_edits_cancel_apply_and_dropdown_escape(cx: &mut TestAppContext) {
     let (view, cx) = cx.add_window_view(editor);

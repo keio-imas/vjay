@@ -90,7 +90,13 @@ impl MacGpuPreview {
 }
 
 impl GpuPresentation for MacGpuPreview {
+    fn abort_frame(&mut self) {
+        self.resize |= self.pending.take().is_some();
+    }
     fn set_vsync(&mut self, enabled: bool) {
+        if self.vsync == enabled {
+            return;
+        }
         self.vsync = enabled;
         if let Some(c) = &mut self.config {
             c.present_mode = if enabled {
@@ -180,6 +186,9 @@ impl GpuPresentation for MacGpuPreview {
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
     ) -> PortResult<()> {
+        // Another surface/pass can fail after this view acquired a drawable.
+        // Return an abandoned drawable before requesting the next one.
+        self.resize |= self.pending.take().is_some();
         if self.hidden {
             return Ok(());
         }
@@ -203,15 +212,12 @@ impl GpuPresentation for MacGpuPreview {
                 self.resize = true;
                 frame
             }
-            wgpu::CurrentSurfaceTexture::Outdated => {
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
                 self.resize = true;
                 return Ok(());
             }
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
                 return Ok(());
-            }
-            wgpu::CurrentSurfaceTexture::Lost => {
-                return Err("Native preview surface was lost; restart VJAY".into());
             }
             wgpu::CurrentSurfaceTexture::Validation => {
                 return Err("Native preview surface validation failed".into());

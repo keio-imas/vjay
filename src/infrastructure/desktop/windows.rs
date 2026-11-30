@@ -91,6 +91,11 @@ fn preview_instance(options: WindowsPreviewOptions) -> wgpu::Instance {
 }
 
 impl GpuPresentation for WindowsGpuPreview {
+    fn abort_frame(&mut self) {
+        if let Some(gpu) = self.window.state.gpu.borrow_mut().as_mut() {
+            gpu.discard_unpresented();
+        }
+    }
     fn instance(&self) -> &wgpu::Instance {
         &self.instance
     }

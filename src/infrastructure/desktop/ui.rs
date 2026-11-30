@@ -19,6 +19,7 @@ mod collection;
 mod control_display;
 mod control_inspector;
 mod controls;
+mod diagnostics;
 mod dropdowns;
 mod font_picker;
 mod input;
@@ -75,7 +76,7 @@ pub struct Editor {
     session: Option<Session>,
     preview: Option<SharedPreview>,
     message: String,
-    render_error: Option<String>,
+    render_error: diagnostics::RenderError,
     selection: selection::NodeSelection,
     marquee: Option<selection::Marquee>,
     node_move: Option<selection::NodeMove>,

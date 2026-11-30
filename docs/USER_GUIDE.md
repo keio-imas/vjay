@@ -243,7 +243,7 @@ presentation is not implemented. Setup and environment paths are in [BUILD](BUIL
 | Sources | Video, Loadable Video, Image, Loadable Image, Text, URL video, Pattern, Solid color, Noise, Checkerboard, Ramp |
 | Geometry | Transform, Kaleidoscope, Blur, Pixelate, Edge, RGB split, Crop, Mirror, Displace |
 | Color | Color adjustment, Colorize, Invert, Posterize, Levels/Gamma |
-| Effects | Luma key, Chroma key, Strobe, GLSL fragment, Threshold, Vignette |
+| Effects | ASCII Art, Luma key, Chroma key, Strobe, GLSL fragment, Threshold, Vignette |
 | Compositing | Mix, Blend, Composite/Over, Image selector, Grid, Duplicate grid, Mask, Wipe, Output |
 | 3D | 3D Transform, 3D Shape, 3D Tunnel |
 | Controls | Seek Control, Files, Text Value, Slider, Knob, Toggle, Button, XY pad, Number |
@@ -274,6 +274,16 @@ and a general 3D scene graph are not implemented.
 Easing maps 0–1 through named curves. Back and Elastic can overshoot; add Clamp if needed.
 Sample and hold captures at a trigger edge. Near-zero division/modulo outputs zero;
 non-finite results are not forwarded.
+
+### ASCII Art
+
+Connect an image source to **ASCII Art**, then connect its Image output to Output
+or a compositor. Cell size and Cell aspect control character spacing. Contrast,
+Brightness and Invert glyphs choose the luminance ramp. Color selects source colors,
+white, green or amber. Background opacity = 0 makes spaces transparent for overlays;
+Mix = 0 preserves the original image. All eight parameters accept signal connections.
+The effect uses a fixed 5×7 bitmap glyph table in one GPU pass; it does not rasterize
+fonts or read video pixels back to the CPU.
 
 ### GLSL fragment nodes
 

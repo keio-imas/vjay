@@ -1,5 +1,6 @@
 //! Built-in node implementations, separated from the graph and node contracts.
 pub(crate) mod annotations;
+pub(crate) mod ascii;
 pub mod builtins;
 pub(crate) mod control_nodes;
 pub(crate) mod deck_rate;

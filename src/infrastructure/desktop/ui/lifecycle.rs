@@ -62,7 +62,8 @@ impl Editor {
                         let now = origin.elapsed().as_secs_f64();
                         pacing.started(now);
                         if let Some(session) = this.session.as_mut() {
-                            this.render_error = session.tick().err();
+                            this.render_error
+                                .observe(session.tick(), std::time::Instant::now());
                             this.output_extent.set(session.extent());
                         }
                         // Native output keeps its configured rate. Input handlers
@@ -90,7 +91,7 @@ impl Editor {
             session: None,
             preview: None,
             message: String::new(),
-            render_error: None,
+            render_error: Default::default(),
             selection: Default::default(),
             marquee: None,
             node_move: None,

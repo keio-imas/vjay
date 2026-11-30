@@ -207,3 +207,57 @@ fn latest_delivery_keeps_progress_and_deletion_does_not_join_decoder() {
     drop(decoder);
     assert!(dropping.elapsed() < Duration::from_millis(100));
 }
+
+#[test]
+#[ignore = "requires Metal, VideoToolbox and FFmpeg; tests near-end seeks across repeated loops"]
+fn loop_boundary_rounding_holds_the_final_picture_and_keeps_decoding() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = runtime();
+    let context = runtime.context();
+    let mut movies = factory().create(&context.device, &context.queue).unwrap();
+    for codec in ["libx264", "hevc_videotoolbox"] {
+        let path = directory.path().join(format!("loop-{codec}.mov"));
+        fixture(&path, codec);
+        let mut decoder = movies.open(&path, Extent::new(160, 90).unwrap()).unwrap();
+        decoder
+            .frame_at(0.0, FrameDelivery::Exact, &context.queue)
+            .unwrap();
+        // This is inside the clip, but the frame-boundary epsilon used to snap
+        // it onto a nonexistent sample at exactly the duration and stop the worker.
+        let near_end = decoder.duration() - 1e-9;
+        context.queue.submit([]);
+        assert!(
+            decoder
+                .frame_at(near_end, FrameDelivery::Exact, &context.queue)
+                .unwrap(),
+            "a cold near-end seek must deliver the last picture"
+        );
+        context.queue.submit([]);
+        for lap in 0..4 {
+            for frame in 0..30 {
+                decoder
+                    .frame_at(frame as f64 / 30.0, FrameDelivery::Exact, &context.queue)
+                    .unwrap_or_else(|error| panic!("{codec}, lap {lap}, frame {frame}: {error}"));
+                context.queue.submit([]);
+            }
+            decoder
+                .frame_at(near_end, FrameDelivery::Exact, &context.queue)
+                .unwrap_or_else(|error| panic!("{codec}, lap {lap}, near end {near_end}: {error}"));
+            context.queue.submit([]);
+            assert!(
+                !decoder
+                    .frame_at(near_end, FrameDelivery::Exact, &context.queue)
+                    .unwrap(),
+                "holding the last picture must not request another decode"
+            );
+        }
+        let metrics = decoder.metrics();
+        assert!(!decoder.failed());
+        assert!(metrics.frames_delivered >= 115, "{codec}: {metrics:?}");
+        assert_eq!(
+            metrics.decoder_starts, 1,
+            "loops must reuse the hardware session"
+        );
+        assert_eq!(metrics.cpu_pixel_bytes, 0);
+    }
+}

@@ -240,6 +240,19 @@ Node previews use the same GPU context. They are encoded after the corresponding
 and clipped to visible patch regions. Scrolling, overlap masks, and panel bounds belong
 to UI layout, not domain graph coordinates.
 
+The application settings define separate optional limits for Program and node previews,
+defaulting to 60 Hz and 30 Hz. `None` means Follow render rate with no additional cap.
+The renderer port passes this portable policy to `PresentationGroup`; a shared pacer
+checks each viewport's monotonic deadline before calling its native surface adapter.
+Changing a limit resets its deadline, and newly created previews inherit the current
+policy. This applies to both macOS and Windows. Independent output windows retain the
+configured output cadence and do not use the preview limiters;
+skipped preview updates retain the previous image. This reduces blocking drawable
+acquisition without adding CPU pixel transfers or slowing control evaluation. Lost or
+outdated surfaces request reconfiguration. A render failure aborts all acquired
+presentations so an abandoned image cannot poison subsequent frames. Real runtime errors
+remain readable in the status bar for five seconds after recovery and can be copied.
+
 Native desktop presentations are validated on macOS and on Windows with a GTX 1080.
 The Windows tests cover clipping, input routing, shared GPU presentation, DPI changes,
 recovery from an abandoned frame, and parent-window teardown. Linux native presentation
@@ -254,6 +267,10 @@ or create pipelines and bind groups for unchanged playback.
 
 wgpu handles image transforms, compositing, effects, GLSL/WGSL programs, preview scaling,
 and output presentation. GLSL is validated and lowered through Naga during preparation.
+The ASCII Art node is a regular `Node` implementation selecting a registered GPU shader.
+Its original 5×7 glyph masks are shader constants; each output cell uses a cached image
+sample and a luminance-selected glyph. Color, alpha and Mix operate in the same pass.
+No CPU font rasterization, pixel readback or per-frame atlas creation is required.
 Texture formats are currently RGBA8Unorm; HDR and a linear-light color workflow are not
 implemented.
 
@@ -302,12 +319,17 @@ video and optional monitor audio.
 Video workers use bounded requests, results, and recycled buffers. GUI playback requests
 the latest frame without waiting; exact delivery is an explicit headless/test policy.
 Decoders are reused when node, asset, and extent remain compatible.
+The macOS adapter clamps rounded frame keys to the final in-range frame after applying
+the frame-boundary tolerance. Floating-point residue immediately before a loop or a
+paused end position must not become a request for a nonexistent sample at the clip end.
+Looping stays in the portable transport; this bound belongs to the decoder's sample grid.
 
 The desktop loop schedules fixed deadlines, excluding completed render work from the next
 wait. Overruns skip missed slots instead of creating catch-up bursts. Media and signal
 clocks consume actual elapsed time after a UI stall; a 250 ms delta clamp no longer causes
-permanent drift. Program presentation targets the configured rate while routine editor
-notifications are capped at 30 Hz. Input handlers still request immediate UI updates.
+permanent drift. The graph and independent outputs target the configured rate, while
+routine editor notifications are capped at 30 Hz and previews use the separate
+limits described above. Input handlers still request immediate UI updates.
 Editor and node-preview swapchains use non-vsync presentation so each small preview cannot
 independently gate the frame loop on a display refresh. Independent output windows retain
 the user's output-vsync setting. On Windows, non-vsync viewports skip presentation when

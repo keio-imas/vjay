@@ -102,6 +102,7 @@ impl Editor {
                         .overflow_y_scroll()
                         .children(choices.into_iter().enumerate().map(|(i, (value, label))| {
                             button(SharedString::from(format!("settings-choice-{i}")), label)
+                                .debug_selector(move || format!("settings-choice-{key}-{i}"))
                                 .w_full()
                                 .py_2()
                                 .text_sm()
@@ -155,10 +156,19 @@ impl Settings {
                     )
                 })
                 .collect(),
-            "frame_rate" => [24, 25, 30, 50, 60, 120]
+            "frame_rate" => [15, 24, 25, 30, 50, 60, 90, 120, 144, 165, 240]
                 .into_iter()
                 .map(|v| (v.to_string(), format!("{v} Hz")))
                 .collect(),
+            "program_preview_rate" | "node_preview_rate" => {
+                std::iter::once((String::new(), "Follow render rate".into()))
+                    .chain(
+                        [15, 24, 25, 30, 50, 60, 90, 120, 144, 165, 240]
+                            .into_iter()
+                            .map(|v| (v.to_string(), format!("{v} Hz"))),
+                    )
+                    .collect()
+            }
             "fullscreen" => named(&[("false", "Windowed"), ("true", "Fullscreen")]),
             "vsync" => named(&[("true", "On"), ("false", "Off")]),
             _ => vec![],

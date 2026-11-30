@@ -8,6 +8,8 @@
 - [Sample projects and output previews](SAMPLES.md)
 - [Third-party licenses](THIRD_PARTY.md)
 - Validation records:
+  - [macOS movie loop-boundary regression](benchmarks/macos-loop-boundary-2026-11-30.md)
+  - [macOS preview pacing and ASCII Art](benchmarks/macos-previews-ascii-2026-11-30.md)
   - [Asynchronous I/O, decoder overlap and copy elimination](benchmarks/async-pipeline-2026-11-22.md)
   - [Native movie transfer, seeking and playback latency](benchmarks/playback-2026-11-22.md)
   - [Timecode readouts and two-deck template validation](benchmarks/timecode-two-deck-2026-11-21.md)

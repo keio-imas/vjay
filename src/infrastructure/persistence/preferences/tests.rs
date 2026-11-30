@@ -8,8 +8,19 @@ fn settings_roundtrip_survives_atomic_replacement_and_rejects_invalid_files() {
     p.default_project_name = "Camera set.vjay.json".into();
     p.audio.channel_pair = 2;
     p.video.fullscreen = true;
+    p.video.previews.program = None;
+    p.video.previews.nodes = Some(120);
     store.save(&p).unwrap();
     assert_eq!(store.load().unwrap(), p);
+    std::fs::write(&path, b"{\"video\":{\"frame_rate\":120}}").unwrap();
+    let migrated = store.load().unwrap();
+    assert_eq!(migrated.video.frame_rate, 120);
+    assert_eq!(migrated.video.previews.program, Some(60));
+    assert_eq!(migrated.video.previews.nodes, Some(30));
+    for invalid in [0, 14, 241] {
+        p.video.previews.nodes = Some(invalid);
+        assert!(store.save(&p).unwrap_err().contains("Preview frame rate"));
+    }
     std::fs::write(&path, b"{\"video\":{\"frame_rate\":0}}").unwrap();
     assert!(store.load().is_err());
     std::fs::write(&path, vec![0; 65537]).unwrap();

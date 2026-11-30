@@ -10,6 +10,8 @@ impl Session {
         prefs.validate()?;
         let audio = self.audio.configure(&prefs.audio);
         self.renderer.set_vsync(prefs.video.vsync)?;
+        self.renderer
+            .set_preview_frame_rates(prefs.video.previews)?;
         self.preferences = prefs;
         self.audio_error = audio.as_ref().err().cloned();
         audio
@@ -21,10 +23,14 @@ impl Session {
         if let Err(e) = self
             .renderer
             .set_vsync(prefs.video.vsync)
+            .and_then(|_| self.renderer.set_preview_frame_rates(prefs.video.previews))
             .and_then(|_| self.settings_store.save(&prefs))
         {
             let _ = self.audio.configure(&previous.audio);
             let _ = self.renderer.set_vsync(previous.video.vsync);
+            let _ = self
+                .renderer
+                .set_preview_frame_rates(previous.video.previews);
             self.invalidate(true);
             return Err(e);
         }

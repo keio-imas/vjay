@@ -52,6 +52,12 @@ pub trait RenderBackend {
     fn set_vsync(&mut self, _: bool) -> PortResult<()> {
         Ok(())
     }
+    fn set_preview_frame_rates(
+        &mut self,
+        _: crate::preferences::PreviewFrameRates,
+    ) -> PortResult<()> {
+        Ok(())
+    }
     fn video_source_info(&self, provider: &str) -> Vec<crate::preferences::VideoSource> {
         self.video_sources(provider)
             .into_iter()

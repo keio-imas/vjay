@@ -46,6 +46,18 @@ impl Editor {
                 ] {
                     form = form.child(self.settings_field(key, label, menu, cx));
                 }
+                form = form.child(
+                    div().mt_4().pt_4().border_t_1().border_color(rgb(BORDER)).child(heading(
+                        "Editor previews",
+                        "Limit preview updates or follow the render rate. Output windows use the render rate.",
+                    )),
+                );
+                for (key, label) in [
+                    ("program_preview_rate", "Program frame rate"),
+                    ("node_preview_rate", "Node preview rate"),
+                ] {
+                    form = form.child(self.settings_field(key, label, true, cx));
+                }
                 form=form.child(div().mt_4().pt_3().border_t_1().border_color(rgb(BORDER)).text_xs().text_color(rgb(MUTED))
                     .child("Apply updates rendering and reopens existing Output windows on the chosen display. Each Output keeps its own feed."));
             }

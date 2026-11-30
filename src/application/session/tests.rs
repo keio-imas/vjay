@@ -21,9 +21,17 @@ struct Counts {
     duration: Option<f64>,
     frames: usize,
     fail_prepare: bool,
+    preview_rates: crate::preferences::PreviewFrameRates,
 }
 struct Renderer(Rc<RefCell<Counts>>);
 impl RenderBackend for Renderer {
+    fn set_preview_frame_rates(
+        &mut self,
+        rates: crate::preferences::PreviewFrameRates,
+    ) -> PortResult<()> {
+        self.0.borrow_mut().preview_rates = rates;
+        Ok(())
+    }
     fn media_duration(&self, _: NodeId) -> Option<f64> {
         self.0.borrow().duration
     }

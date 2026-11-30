@@ -19,6 +19,7 @@ pub const INVERT: &str = "Invert";
 pub const POSTERIZE: &str = "Posterize";
 pub const PIXELATE: &str = "Pixelate";
 pub const EDGE: &str = "Edge";
+pub const ASCII: &str = "Ascii";
 pub const RGB_SPLIT: &str = "RGBSplit";
 pub const GLSL: &str = "GLSL";
 pub const CONSTANT: &str = "Constant";

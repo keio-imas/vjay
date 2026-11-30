@@ -33,6 +33,9 @@ pub fn builtin_programs() -> Arc<ShaderPrograms> {
         )
         .expect("unique compositor shader");
     programs
+        .register("vjay.ascii.v1", include_str!("ascii.wgsl"), "fragment")
+        .expect("unique ASCII shader");
+    programs
         .register(
             "vjay.spatial3d.v1",
             include_str!("spatial3d.wgsl"),

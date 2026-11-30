@@ -15,6 +15,7 @@ pub fn registry() -> NodeRegistry {
     crate::nodes::sources::register(&mut registry);
     crate::nodes::spatial::register(&mut registry);
     crate::nodes::effects::register(&mut registry);
+    crate::nodes::ascii::register(&mut registry);
     crate::nodes::extra_nodes::register(&mut registry);
     crate::nodes::control_nodes::register(&mut registry);
     crate::nodes::visual_nodes::register(&mut registry);

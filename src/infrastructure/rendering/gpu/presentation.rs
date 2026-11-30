@@ -23,7 +23,14 @@ pub trait NodePreviewFactory {
 }
 
 pub trait GpuPresentation {
+    /// Release acquired images when encoding fails before presentation.
+    fn abort_frame(&mut self) {}
     fn set_vsync(&mut self, _enabled: bool) {}
+    fn set_preview_frame_rates(
+        &mut self,
+        _rates: vjay_application::preferences::PreviewFrameRates,
+    ) {
+    }
     fn set_preview_regions(&mut self, _regions: &[PreviewRegion]) {}
     fn set_node_regions(
         &mut self,

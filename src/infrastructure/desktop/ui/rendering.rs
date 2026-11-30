@@ -171,7 +171,7 @@ impl Render for Editor {
                     .child(self.splitter("inspector-divider", Panel::Inspector, cx))
                     .child(self.inspector(cx)),
             )
-            .child(self.status_bar(status))
+            .child(self.status_bar(status, cx))
             .children(self.insert_popup(cx, width, height))
             .children(self.patch_popup(cx, width, height))
             .children(self.palette_popup(cx, width, height))
