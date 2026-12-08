@@ -1,6 +1,8 @@
 use vjay_application::{compiler::RenderPlan, ports::Extent};
+mod history;
 
 pub(super) struct Resources {
+    pub histories: history::Histories,
     pub textures: Vec<wgpu::Texture>,
     pub forwarded: Vec<bool>,
     pub views: Vec<wgpu::TextureView>,
@@ -172,12 +174,16 @@ impl Resources {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        let histories = history::Histories::new(device, plan, extent);
         let groups = plan
             .steps
             .iter()
             .enumerate()
             .map(|(index, step)| {
                 let input = |port: usize| {
+                    if let Some(view) = histories.view(index, port) {
+                        return view;
+                    }
                     if port == 0
                         && let Some(view) = &sources[index]
                     {
@@ -219,6 +225,7 @@ impl Resources {
             })
             .collect();
         Self {
+            histories,
             forwarded,
             textures,
             views,

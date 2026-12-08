@@ -16,6 +16,7 @@ pub fn registry() -> NodeRegistry {
     crate::nodes::spatial::register(&mut registry);
     crate::nodes::effects::register(&mut registry);
     crate::nodes::ascii::register(&mut registry);
+    crate::nodes::data_mosh::register(&mut registry);
     crate::nodes::extra_nodes::register(&mut registry);
     crate::nodes::control_nodes::register(&mut registry);
     crate::nodes::visual_nodes::register(&mut registry);
@@ -52,6 +53,7 @@ impl Node for ImageNode {
             parameters[0] = output as f32;
         }
         Some(ImageKernel {
+            temporal: None,
             external_passthrough: matches!(self.selector, 3.0 | 20.0),
             shader: ShaderSource::Registered("vjay.images.v1"),
             selector: self.selector,

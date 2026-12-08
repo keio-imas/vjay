@@ -44,6 +44,12 @@ impl WgpuRenderer {
             }
             resources.staging[offset + 16..offset + 16 + parameters.len() * 4]
                 .copy_from_slice(bytemuck::cast_slice(parameters));
+            resources.histories.uniforms(
+                i,
+                step.operation.temporal.as_ref(),
+                frame.timeline_seconds,
+                &mut resources.staging[offset + 16..offset + 16 + parameters.len() * 4],
+            );
         }
         // One contiguous upload and one command submission for the graph.
         self.queue
@@ -75,6 +81,9 @@ impl WgpuRenderer {
                 pass.draw(0..3, 0..1);
                 drop(pass);
             }
+            resources
+                .histories
+                .capture(i, &mut encoder, &resources.textures);
             // Consume the preview before pooled output textures may be reused.
             if let Some(p) = &self.presentation {
                 for index in step.preview.iter().chain(&step.extra_previews) {
@@ -105,6 +114,7 @@ impl WgpuRenderer {
         }
         self.streams.encode(&mut encoder, &resources.textures)?;
         self.queue.submit([encoder.finish()]);
+        resources.histories.committed(frame.timeline_seconds);
         self.submitted_frames += 1;
         self.streams.submitted(&self.device, &self.queue)?;
         if let Some(presentation) = &self.presentation {

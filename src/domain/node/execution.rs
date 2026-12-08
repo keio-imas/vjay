@@ -41,6 +41,7 @@ pub struct StreamRequest {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageKernel {
+    pub temporal: Option<TemporalImage>,
     /// The output is identical to the injected full-extent external image.
     /// Adapters may forward its persistent texture without a render pass.
     pub external_passthrough: bool,
@@ -60,6 +61,24 @@ impl ImageKernel {
             }
         }
     }
+}
+/// Previous-frame images are a rendering contract independent of node identity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HistorySource {
+    Input(usize),
+    Output,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HistoryImage {
+    /// Texture port in the common GPU binding layout (0..8).
+    pub binding: usize,
+    pub source: HistorySource,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TemporalImage {
+    pub images: Vec<HistoryImage>,
+    pub ready_parameter: usize,
+    pub delta_parameter: Option<usize>,
 }
 /// Input protocols are independent of node identities. External channels let
 /// new transports publish values without modifying this contract or scheduler.

@@ -3,6 +3,7 @@ pub(crate) mod annotations;
 pub(crate) mod ascii;
 pub mod builtins;
 pub(crate) mod control_nodes;
+pub(crate) mod data_mosh;
 pub(crate) mod deck_rate;
 pub(crate) mod effects;
 pub(crate) mod extra_nodes;

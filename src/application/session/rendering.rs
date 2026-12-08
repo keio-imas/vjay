@@ -261,6 +261,7 @@ impl Session {
                         || a.asset != b.asset
                         || a.operation.prepared.is_some() != b.operation.prepared.is_some()
                         || a.operation.shader != b.operation.shader
+                        || a.operation.temporal != b.operation.temporal
                 })
         });
         if self.prepare || resource_change {

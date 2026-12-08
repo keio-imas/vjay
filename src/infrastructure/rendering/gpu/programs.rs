@@ -23,6 +23,13 @@ impl ShaderPrograms {
 pub fn builtin_programs() -> Arc<ShaderPrograms> {
     let mut programs = ShaderPrograms::default();
     programs
+        .register(
+            "vjay.data-mosh.v1",
+            include_str!("data_mosh.wgsl"),
+            "fragment",
+        )
+        .expect("unique data mosh shader");
+    programs
         .register("vjay.images.v1", include_str!("node.wgsl"), "fragment")
         .expect("unique built-in shader");
     programs

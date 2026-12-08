@@ -23,10 +23,16 @@ impl WgpuRenderer {
             .iter()
             .filter(|s| s.program_required && s.operation.media.is_some())
             .count();
+        let history_count: usize = plan
+            .steps
+            .iter()
+            .filter_map(|s| s.operation.temporal.as_ref())
+            .map(|t| t.images.len())
+            .sum();
         let bytes = extent.width as u64
             * extent.height as u64
             * 4
-            * (plan.texture_count + source_count
+            * (plan.texture_count + source_count + history_count
                 - plan.steps.iter().filter(|s| s.external_source()).count()) as u64;
         if required_videos > 8 {
             return Err("At most eight simultaneous video sources are supported".into());
@@ -68,7 +74,7 @@ impl WgpuRenderer {
         let actual_bytes = extent.width as u64
             * extent.height as u64
             * 4
-            * (plan.texture_count + source_count - aliases) as u64;
+            * (plan.texture_count + source_count + history_count - aliases) as u64;
         if actual_bytes > 512 * 1024 * 1024 {
             return Err(
                 "Patch exceeds the 512 MiB texture budget; lower the output resolution".into(),

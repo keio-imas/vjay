@@ -47,6 +47,7 @@ impl Session {
                         && old.media == next.media
                         && old.stream == next.stream
                         && old.prepared == next.prepared
+                        && old.temporal == next.temporal
                         && old.parameter_slots == next.parameter_slots
                         && old.parameters.len() == next.parameters.len()
                         && old.parameters.iter().zip(&next.parameters).enumerate().all(
