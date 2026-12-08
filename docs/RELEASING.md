@@ -19,7 +19,7 @@ since the previous release. The workflow does not create tags.
 
 Tags must use `vX.Y.Z` and match the manifest, lockfile, and app bundle. Mismatched
 versions fail before compilation. Formatting, strict Clippy, and workspace tests
-must pass before distribution builds start. Publication requires all three builds
+must pass before distribution builds start. Publication requires both builds
 and verified checksums. Existing releases are not overwritten; investigate a
 failed run before retrying it.
 
@@ -28,7 +28,6 @@ failed run before retrying it.
 | Archive suffix | Native build | Contents |
 | --- | --- | --- |
 | `macos-aarch64.zip` | macOS Apple Silicon | `VJAY.app`, bundled Syphon |
-| `macos-x86_64.zip` | macOS Intel | `VJAY.app`, bundled Syphon |
 | `windows-x86_64.zip` | Windows x64 MSVC | `vjay.exe` |
 
 Archives are named `vjay-vX.Y.Z-<suffix>`. Each contains the MIT license, dependency
@@ -59,6 +58,6 @@ python3 scripts/build_syphon.py
 python3 scripts/release.py package --tag v0.6.0 --target aarch64-apple-darwin
 ```
 
-Use the matching target from the table in `scripts/release.py` on Intel macOS or
-Windows. Packaging checks the native architecture and executable version, and
+Use `--target x86_64-pc-windows-msvc` on Windows. Packaging checks the native
+architecture and executable version, and
 writes the ZIP and its checksum under `target/release-artifacts/`.

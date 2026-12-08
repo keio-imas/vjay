@@ -65,7 +65,7 @@ class ReleaseTests(unittest.TestCase):
                 f"{release.sha256(archive)}  {archive.name}\n", encoding="utf-8"
             )
         release.checksums(self.root, "v1.2.3", output)
-        self.assertEqual(len((output / "SHA256SUMS").read_text().splitlines()), 3)
+        self.assertEqual(len((output / "SHA256SUMS").read_text().splitlines()), 2)
         archive.write_bytes(b"tampered")
         with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
             release.checksums(self.root, "v1.2.3", output)

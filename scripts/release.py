@@ -17,7 +17,6 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
     "aarch64-apple-darwin": ("darwin", "arm64", "macos-aarch64"),
-    "x86_64-apple-darwin": ("darwin", "x86_64", "macos-x86_64"),
     "x86_64-pc-windows-msvc": ("win32", "amd64", "windows-x86_64"),
 }
 
