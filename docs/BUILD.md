@@ -247,9 +247,10 @@ request camera access; the node starts with Capture off. See [capture setup](SET
 
 ## URL video imports
 
-Install `yt-dlp` and its default dependencies using the pinned requirements. Full YouTube
-format support also needs EJS and a supported JavaScript runtime; Deno on `PATH` was used
-for validation.
+Install or update `yt-dlp` and EJS using the pinned requirements. YouTube also requires
+a supported JavaScript runtime on `PATH`: Node.js 22 or later is explicitly enabled;
+a supported Deno installation can also be used. See yt-dlp's
+[JavaScript runtime requirements](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
 
 ```sh
 python3 -m venv .venv-web
@@ -257,8 +258,16 @@ python3 -m venv .venv-web
 cargo run --release -- --yt-dlp /path/to/yt-dlp
 ```
 
-Startup prefers the repository's `.venv-web/bin/yt-dlp`, then `PATH`. The importer downloads
-a local cache; it does not embed a web browser or capture an arbitrary page.
+On Windows, create the same virtual environment with `py -m venv .venv-web`, then run
+`.venv-web\Scripts\python.exe -m pip install -r requirements-web.txt`.
+Startup prefers `.venv-web/bin/yt-dlp` (Windows: `.venv-web\Scripts\yt-dlp.exe`), then
+`PATH`. Use `--yt-dlp` to select another installation.
+
+The importer downloads H.264 to an MP4 cache before playback. It does not embed a browser
+or capture arbitrary pages. Existing MKV cache entries are migrated by copying the video
+stream and converting audio to AAC; incompatible entries are downloaded again. The old
+file remains available to existing readers. Downloads and migration run in a cancellable
+background worker. Rendering uses the normal native GPU video path on macOS and Windows.
 
 ## NDI Runtime
 

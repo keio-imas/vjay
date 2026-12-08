@@ -319,10 +319,10 @@ video and optional monitor audio.
 Video workers use bounded requests, results, and recycled buffers. GUI playback requests
 the latest frame without waiting; exact delivery is an explicit headless/test policy.
 Decoders are reused when node, asset, and extent remain compatible.
-The macOS adapter clamps rounded frame keys to the final in-range frame after applying
-the frame-boundary tolerance. Floating-point residue immediately before a loop or a
-paused end position must not become a request for a nonexistent sample at the clip end.
-Looping stays in the portable transport; this bound belongs to the decoder's sample grid.
+The macOS PAL clamps rounded frame keys to the actual final video sample, independently
+of the longer audio/container duration. The transport retains that full duration while
+the final video picture stays cached. Looping stays in portable transport; sample bounds
+and time conversion belong to the decoder.
 
 The desktop loop schedules fixed deadlines, excluding completed render work from the next
 wait. Overruns skip missed slots instead of creating catch-up bursts. Media and signal
@@ -342,6 +342,13 @@ letterboxes them into a persistent wgpu input texture. Shared events order nativ
 wgpu submissions without CPU pixel readback. These wgpu-specific `GpuVideoFactory`,
 `GpuVideoRuntime` and `GpuVideoDecoder` interfaces are internal rendering PAL contracts in
 infrastructure; application still depends only on `RenderBackend` and portable media ports.
+
+`MovieTiming` caches MP4 edit-list mappings and source sample bounds during opening.
+Requests and sync-sample reader resets are converted between track and media time.
+VideoToolbox output is matched against output presentation timestamps, including edits,
+rather than compressed-sample timestamps. HEVC sample-entry normalization preserves the
+output timestamp. This prevents valid first/last pictures from being mistaken for missing
+samples and adds no CPU pixel transfer.
 
 Video requests use a two-phase schedule: issue all targets before waiting for any decoder.
 Independent source I/O and hardware decoding therefore overlap. Exact requests can encode
@@ -523,3 +530,67 @@ a prepared root snapshot supplies execution and project Save. Named patches use 
 project-store port. Each project embeds its instance snapshots, avoiding filesystem reads or
 surprise external updates during playback. Reload is explicit and a failed read preserves the
 existing instance. The same named file may have multiple instances with independent state.
+
+## Editable stateful parameters
+
+`ParameterStateBinding` connects an editable parameter to a node's published runtime
+value. Session emits an edit event even when the stored parameter is written with the
+same value. GPUI reads the declared output for the widget, Inspector and numeric editor.
+The application and frontend do not identify concrete node types to support this behavior.
+
+Slider lowers to a preallocated scalar state machine. Set value and Set trigger are
+ordinary scalar ports: a trigger edge samples and holds the incoming value, while a
+manual parameter edit takes priority. The random generator remains a separate node.
+State survives graph recompilation; saved parameters provide initial state after loading.
+The node's port-version migration preserves earlier parameter input connections.
+
+Node search is shared by the browser, palette and insertion chooser. It uses declared
+names, identifiers and categories, with word normalization and ranked matches. It does
+not add concrete node cases to the execution layers. GPUI owns viewport transforms and
+places new nodes by their rendered dimensions in the current canvas center; the
+application continues to receive logical graph coordinates. Wire insertion retains its
+explicit connection anchor.
+
+## Scalar routing without execution steps
+
+`Node::scalar_routes` declares input-to-output aliases independently of node identity.
+Routing-only nodes declare every scalar output and do not supply scalar or feedback
+kernels. The application validates route types, output uniqueness and immediate-output
+semantics, then resolves chains in dependency order before binding consumers. Each
+connected output shares its producer's dense value cell; disconnected routes share one
+zero cell. No route kernel, value copy, node dispatch or graph traversal runs per frame.
+
+Null implements this contract as one scalar input and output. Its identity remains in
+the editable project, so names, meters and downstream connections survive upstream
+replacement. Subpatch expansion and project persistence use the existing generic
+contracts. The compiler contains no check for the concrete Null type; extensions may
+declare multiple scalar routes through the same interface.
+
+## Temporal image kernels and indexed text
+
+`ImageKernel::temporal` describes previous input/output images and reserved uniforms for
+history readiness and frame duration. It contains no concrete node identity or graphics
+API types. The compiler validates bindings and reserved slots. Infrastructure allocates
+persistent history textures and bind groups during preparation. GPU copies capture each
+step's inputs/output immediately after drawing, before the texture pool reuses them.
+History advances only after command submission. Plan preparation resets it, and history
+allocations count toward the 512 MiB texture budget.
+
+Data Mosh is an ordinary domain `Node` that lowers to this contract and a registered
+shader. It uses block brightness-gradient motion estimates, previous input and previous
+output. Bounded shader work and GPU copies avoid CPU pixel readback and runtime resource
+creation. Feedback decay uses elapsed render time with a 60 Hz reference. This effect
+simulates datamoshing visually; it does not modify encoded video packets.
+
+Text kernels receive compiled scalar parameter registrations as well as text inputs.
+The scalar schedule runs before the text schedule, so an Index signal selects its line
+in the same tick. Text Stream splits its stored lyrics only when the graph is rebuilt;
+steady selection uses an indexed reference-counted string. Changed text invalidates the
+prepared Text image, while unchanged text preserves its image revision. No scheduler
+branch names Text Stream or Data Mosh.
+
+The URL asset adapter explicitly enables Node.js for yt-dlp's JavaScript challenges and
+selects H.264 in MP4 for native playback. Cache migration, downloading and optional audio
+conversion run behind `AssetSourceFactory` on a bounded cancellable worker. The media
+factory receives the resulting file through the same port as a local video; application
+and domain contain no downloader, platform or container-specific branches.

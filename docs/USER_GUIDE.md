@@ -23,7 +23,7 @@ zooms from 25% to 400% around the cursor; Reset view restores 100% and the origi
 
 | Action | Operation |
 | --- | --- |
-| Add a node | Search/filter the browser; choose a result |
+| Add a node | Search/filter the browser; choose a result; the node appears in the visible canvas center |
 | Open the palette | Tab at the pointer; Enter or click to add; Esc/Tab/outside click closes |
 | Select | Click; Shift / Cmd / Ctrl + click toggles membership |
 | Select a region | Drag empty space; modifier keys add to the selection |
@@ -35,7 +35,7 @@ zooms from 25% to 400% around the cursor; Reset view restores 100% and the origi
 | Connect | Drag an output to an input, or an unconnected input to an output |
 | Reconnect | Drag a connected input to another input or another output |
 | Disconnect | Input context menu, cable menu, or Inspector |
-| Insert into a wire | Right-click a cable and choose a compatible node |
+| Insert into a wire | Right-click a cable, search compatible nodes, then Enter or click a result |
 
 Adding a node or importing a file does not create connections. Invalid wiring, cycles,
 Esc, or dropping a reconnect on empty space preserves the original wire. Copy/paste keeps
@@ -224,7 +224,8 @@ Reload URL retries a failed import. It does not capture arbitrary web pages.
 
 Limits: 2 GiB per video, 8 GiB cache, 8 queued requests, 15 minutes per request, and a
 512 MiB free-space reserve. Maximum height accepts 360–2160; available site formats may be
-lower. H.264 is preferred for GPU playback. Live streams, login-required videos, and DRM
+lower. H.264/MP4 is selected for native GPU playback. The first import downloads the clip;
+subsequent imports reuse its cache. Live streams, login-required videos, and DRM
 are unsupported. See [dependency setup](BUILD.md#url-video-imports).
 
 Add NDI, Syphon, or Spout IN/OUT from Video I/O. Connect an OUT's Image and set Send to On.
@@ -243,11 +244,11 @@ presentation is not implemented. Setup and environment paths are in [BUILD](BUIL
 | Sources | Video, Loadable Video, Image, Loadable Image, Text, URL video, Pattern, Solid color, Noise, Checkerboard, Ramp |
 | Geometry | Transform, Kaleidoscope, Blur, Pixelate, Edge, RGB split, Crop, Mirror, Displace |
 | Color | Color adjustment, Colorize, Invert, Posterize, Levels/Gamma |
-| Effects | ASCII Art, Luma key, Chroma key, Strobe, GLSL fragment, Threshold, Vignette |
+| Effects | ASCII Art, Data Mosh, Luma key, Chroma key, Strobe, GLSL fragment, Threshold, Vignette |
 | Compositing | Mix, Blend, Composite/Over, Image selector, Grid, Duplicate grid, Mask, Wipe, Output |
 | 3D | 3D Transform, 3D Shape, 3D Tunnel |
-| Controls | Seek Control, Files, Text Value, Slider, Knob, Toggle, Button, XY pad, Number |
-| Signals | Constant, LFO, Tap tempo, Smooth, Counter, Value selector, Sample and hold, Attack/Release, Signal noise |
+| Controls | Seek Control, Files, Text Value, Text Stream, Slider, Knob, Toggle, Button, XY pad, Number |
+| Signals | Null, Constant, LFO, Tap tempo, Smooth, Counter, Value selector, Sample and hold, Attack/Release, Signal noise |
 | Timing | Deck Rate (By ear / BPM ratio), Deck Sync (legacy) |
 | Math | Add, Subtract, Multiply, Divide, Modulo, Power, Min/Max, Absolute, Sine, Cosine, Floor, Round, Fraction, Compare, AND/OR/NOT, Quantize, Map range, Clamp, Easing |
 | Organization | Comment, Label, Subpatch, In, Out |
@@ -275,6 +276,47 @@ Easing maps 0–1 through named curves. Back and Elastic can overshoot; add Clam
 Sample and hold captures at a trigger edge. Near-zero division/modulo outputs zero;
 non-finite results are not forwarded.
 
+### Slider with triggered updates
+
+Slider accepts **Set value** and **Set trigger** inputs. A rising Set trigger samples
+Set value, clamps it between Minimum and Maximum, and holds the result. Pin the Slider's
+Value parameter to the Control Panel: its position and readout show the held output,
+and manual dragging remains available. Manual edits take over immediately; when a manual
+edit and an external trigger arrive in the same frame, the manual edit wins. Writing the
+same manual value again also takes over. A held trigger samples once, rather than following
+the incoming value continuously. Missing Set value input leaves the held value unchanged.
+
+Keep the ordinary **Value parameter input** unconnected for manual control. That input
+still supports continuous signal modulation and makes the widget read-only. Existing
+projects migrate their old Value/Minimum/Maximum input connections automatically.
+The saved Value parameter supplies the initial value on project load; trigger-held state
+survives graph edits but is not serialized as automation.
+
+Open [the random Slider example](examples/random-slider.vjay.json) to try both controls.
+Its Button feeds Counter → Modulo (B = 65536) → Signal noise Seed. Signal noise has
+Frequency = 0 and outputs to Slider Set value; Button Trigger also feeds Slider Set trigger.
+The Control Panel contains Randomize rotation and an editable Rotation slider.
+
+The browser, Tab palette and connection insertion share ranked search over node names,
+type identifiers and categories. Search ignores case, repeated spaces and punctuation,
+accepts reordered words and tolerates minor spelling errors. Starting a browser search
+clears the previous category filter. New nodes are centered using the current pan and
+zoom; insertion into a wire keeps the selected connection position.
+
+### Null
+
+Add **Signals → Null** (search `Null` in the node palette) to keep a stable connection
+point for a numeric signal. Connect a source to Value, then connect Null's Value output
+to any number of consumers. Reconnect its input when changing the source; downstream
+wires stay attached. Rename it in Inspector to identify the signal, and use the output's
+Meter button to show its value in the Control Panel.
+
+Null passes scalar values and trigger pulses unchanged, without scaling, clamping or
+a frame of delay. An unconnected input outputs 0. Chains of Null nodes resolve directly
+to the producer's value cell during compilation, adding no per-frame copy or calculation.
+This node handles a single numeric signal; it does not provide TouchDesigner's CHOP
+channel bundles or cook controls. Texture, audio, text and file routing are separate types.
+
 ### ASCII Art
 
 Connect an image source to **ASCII Art**, then connect its Image output to Output
@@ -284,6 +326,34 @@ white, green or amber. Background opacity = 0 makes spaces transparent for overl
 Mix = 0 preserves the original image. All eight parameters accept signal connections.
 The effect uses a fixed 5×7 bitmap glyph table in one GPU pass; it does not rasterize
 fonts or read video pixels back to the CPU.
+
+### Data Mosh
+
+Connect Image to **Data Mosh**, then connect its output to Output or a compositor.
+The GPU estimates motion per block and displaces feedback from the previous output.
+This is a visual effect; it does not corrupt the source video's compressed bitstream.
+
+Mix = 0 preserves the input. Feedback controls persistence, Block size controls the
+motion blocks, Motion controls displacement, and Threshold suppresses small changes.
+Freeze retains feedback without decay. Reset copies the current input into the history;
+connect a Button's Trigger to Reset to reseed it during playback. All seven controls
+accept scalar connections and can be pinned to the Control Panel. History starts from
+the current input and is recreated when the render plan or output dimensions change.
+Each instance keeps two full-resolution GPU history textures within the texture budget.
+
+### Text Stream
+
+Paste newline-separated text into **Text Stream → Lines** in Inspector. Connect Text
+to a Text node's Text input. Index = 0 selects the first line; fractional indices are
+rounded down. Blank lines, a trailing blank line, whitespace and Unicode are preserved.
+LF and Windows CRLF line endings are supported. The text is saved inside the project;
+the content limit is 256 KiB.
+
+Connect a Slider, Counter, MIDI, OSC or other scalar output to Index to select lines.
+For example, connect Button Trigger → Counter → Text Stream Index for stepped lyrics.
+Out of range selects Empty, Clamp or Wrap. Empty outputs an empty string after the last
+line; Clamp holds the last line; Wrap repeats the text. Index and Out of range can be
+controlled externally. Unchanged lines reuse the Text node's prepared image.
 
 ### GLSL fragment nodes
 

@@ -8,6 +8,9 @@
 - [Sample projects and output previews](SAMPLES.md)
 - [Third-party licenses](THIRD_PARTY.md)
 - Validation records:
+  - [Slider, search and node placement validation](benchmarks/slider-search-2026-12-08.md)
+  - [URL video, Data Mosh and Text Stream validation](benchmarks/web-video-temporal-text-2026-12-08.md)
+  - [macOS edit-list and audio-tail video regression](benchmarks/macos-edit-list-video-2026-12-01.md)
   - [macOS movie loop-boundary regression](benchmarks/macos-loop-boundary-2026-11-30.md)
   - [macOS preview pacing and ASCII Art](benchmarks/macos-previews-ascii-2026-11-30.md)
   - [Asynchronous I/O, decoder overlap and copy elimination](benchmarks/async-pipeline-2026-11-22.md)
