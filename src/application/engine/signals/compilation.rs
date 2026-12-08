@@ -32,8 +32,7 @@ impl SignalEngine {
         self.input.media.retain(|n, _| live.contains(n));
         self.capabilities.clear();
         let bindings = PortBindings::new(graph)?;
-        let mut slots = vec![None; bindings.output_count()];
-        let mut count = 0;
+        let (slots, count) = super::routing::slots(graph, factory, &bindings)?;
         for (index, record) in graph.nodes().iter().enumerate() {
             for (port, descriptor) in graph
                 .schema(record.id)
@@ -43,9 +42,9 @@ impl SignalEngine {
                 .enumerate()
             {
                 if descriptor.signal == SignalType::Scalar {
-                    slots[bindings.output(OutputRef { node: index, port })] = Some(count);
-                    self.outputs.insert((record.id, port), count);
-                    count += 1;
+                    let slot = slots[bindings.output(OutputRef { node: index, port })]
+                        .ok_or("Unresolved scalar output")?;
+                    self.outputs.insert((record.id, port), slot);
                 }
             }
         }
@@ -102,6 +101,9 @@ impl SignalEngine {
             let Some(kernel) = feedback.or_else(|| node.scalar()) else {
                 continue;
             };
+            if !node.scalar_routes().is_empty() {
+                return Err("Scalar routes cannot also execute a scalar kernel".into());
+            }
             let descriptor = graph.schema(record.id).map_err(|e| e.to_string())?;
             let start = self.states.len();
             let previous = old_states

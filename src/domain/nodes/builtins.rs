@@ -23,6 +23,7 @@ pub fn registry() -> NodeRegistry {
     crate::nodes::math_nodes::register(&mut registry);
     crate::nodes::annotations::register(&mut registry);
     crate::nodes::noise::register(&mut registry);
+    crate::nodes::null::register(&mut registry);
     crate::nodes::spatial3d::register(&mut registry);
     crate::nodes::lip_sync::register(&mut registry);
     crate::nodes::text_value::register(&mut registry);

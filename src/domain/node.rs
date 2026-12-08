@@ -186,6 +186,11 @@ pub trait Node: Send + Sync {
     fn scalar(&self) -> Option<ScalarKernel> {
         None
     }
+    /// Edit-time aliases from scalar inputs to outputs. A routing-only node
+    /// declares every scalar output here and has no scalar/feedback kernel.
+    fn scalar_routes(&self) -> &'static [crate::execution::ScalarRoute] {
+        &[]
+    }
 }
 pub trait NodeFactory: Send + Sync {
     fn get(&self, type_id: &str) -> Result<&dyn Node, crate::registry::NodeError>;

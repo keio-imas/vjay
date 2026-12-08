@@ -10,6 +10,7 @@ mod files;
 mod input;
 mod parameters;
 mod render;
+mod routing;
 mod text;
 
 #[derive(Clone, Copy, Debug)]
@@ -178,6 +179,8 @@ impl SignalEngine {
 }
 #[cfg(test)]
 mod new_nodes_tests;
+#[cfg(test)]
+mod routing_tests;
 #[cfg(test)]
 mod tests;
 

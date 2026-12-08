@@ -130,6 +130,14 @@ pub struct ScalarKernel {
     pub tap: Option<ScalarTap>,
 }
 
+/// A scalar output reads the connected input's existing value cell directly.
+/// Disconnected inputs resolve to a shared zero cell during compilation.
+#[derive(Clone, Copy, Debug)]
+pub struct ScalarRoute {
+    pub input: usize,
+    pub output: usize,
+}
+
 pub struct TextContext<'a> {
     pub node: NodeId,
     pub parameters: &'a [f32],

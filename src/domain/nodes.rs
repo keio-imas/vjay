@@ -14,6 +14,7 @@ pub(crate) mod loadable_video;
 pub(crate) mod math_nodes;
 pub(crate) mod media_device;
 pub(crate) mod noise;
+pub(crate) mod null;
 pub(crate) mod seek_control;
 pub(crate) mod sources;
 pub(crate) mod spatial;
