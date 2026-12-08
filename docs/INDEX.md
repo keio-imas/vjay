@@ -2,6 +2,7 @@
 
 - [Architecture and design principles](ARCHITECTURE.md)
 - [Build, dependencies, and integration setup](BUILD.md)
+- [Release workflow and distribution](RELEASING.md)
 - [User guide and node reference](USER_GUIDE.md)
 - [Settings, camera capture, and matching by ear](SETTINGS_AND_CUE.md)
 - [Subpatches, feedback, and media transport](PATCHING_AND_TRANSPORT.md)
