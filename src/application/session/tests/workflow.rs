@@ -1,6 +1,50 @@
 use super::*;
 use vjay_domain::{graph::Connection, port::SignalType};
 #[test]
+fn background_loading_does_not_replace_an_incomplete_patch_diagnostic() {
+    use crate::asset_sources::{AssetJob, AssetSourceFactory, AssetSources, ResolvedAsset};
+    struct Pending;
+    impl AssetJob for Pending {
+        fn poll(
+            &mut self,
+            _: crate::media::FrameDelivery,
+        ) -> Option<PortResult<Box<dyn ResolvedAsset>>> {
+            None
+        }
+    }
+    struct Factory;
+    impl AssetSourceFactory for Factory {
+        fn start(&self, _: &vjay_domain::execution::AssetRequest) -> PortResult<Box<dyn AssetJob>> {
+            Ok(Box::new(Pending))
+        }
+    }
+    let document = Project::demo(&builtin_registry()).unwrap().document();
+    let original = document.connections[0];
+    let (mut session, _, _) = fixture(document);
+    session.asset_sources = AssetSources::new(Arc::new(Factory));
+    let files = session.add_node("Files", Point { x: 0.0, y: 0.0 }).unwrap();
+    let mut settings = session
+        .project()
+        .graph
+        .node(files)
+        .unwrap()
+        .settings
+        .clone();
+    settings
+        .properties
+        .insert("collection.path".into(), "/pending".into());
+    session.set_settings(files, settings).unwrap();
+    session.disconnect(NodeId(2), 0);
+    let error = session.render_at(0.0).unwrap_err();
+    assert!(error.contains("connect"), "{error}");
+    assert_eq!(session.asset_source_status(files), Some("Loading video…"));
+    assert_eq!(session.render_at(0.1).unwrap_err(), error);
+    session.connect(original).unwrap();
+    session.render_at(0.2).unwrap();
+    assert_eq!(session.media_status(), Some("Loading video…"));
+}
+
+#[test]
 fn files_are_typed_can_fan_out_and_clear_missing_artwork_without_hot_graph_walks() {
     let (mut s, counts, calls) = fixture(Project::demo(&builtin_registry()).unwrap().document());
     let files = s.add_node("Files", Point { x: 0.0, y: 0.0 }).unwrap();

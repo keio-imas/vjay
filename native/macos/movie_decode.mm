@@ -51,6 +51,8 @@ bool MovieDecoder::open(NSString *path, std::string &error) {
         fps = 1.0 / interval;
     if (!std::isfinite(duration) || duration <= 0) { error = "Video has no finite duration"; return false; }
     if (!std::isfinite(fps) || fps <= 0) fps = 30;
+    if (!timing.open(track, error)) return false;
+    lastKey = (uint64_t)std::floor(std::max(0.0, CMTimeGetSeconds(timing.presentation(timing.last))) * fps + 1e-4);
     transform = track.preferredTransform;
     format = movie_format((__bridge CMVideoFormatDescriptionRef)track.formatDescriptions.firstObject, error);
     if (!format) { error = "Video has no format description"; return false; }
@@ -80,7 +82,7 @@ bool MovieDecoder::reset(AVSampleCursor *cursor, std::string &error) {
     AVSampleCursor *sync = [cursor copy];
     unsigned count = 0;
     while (!sync.currentSampleSyncInfo.sampleIsFullSync && [sync stepInDecodeOrderByCount:-1] && ++count < 24000) {}
-    CMTime start = sync.presentationTimeStamp;
+    CMTime start = timing.presentation(sync.presentationTimeStamp);
     if (!CMTIME_IS_NUMERIC(start)) start = kCMTimeZero;
     if (CMTimeCompare(start, kCMTimeZero) < 0) start = kCMTimeZero;
     if (reader) { [reader cancelReading]; resets++; }
@@ -101,9 +103,10 @@ CVPixelBufferRef MovieDecoder::decode(double seconds,
     const std::atomic<uint64_t> &wanted, std::string &error) {
     if (candidate) { CFRelease(candidate); candidate = nullptr; }
     callbackError = noErr;
-    AVSampleCursor *cursor = [track makeSampleCursorWithPresentationTimeStamp:CMTimeMakeWithSeconds(seconds + 1e-7, 600000)];
+    CMTime requested = timing.source(CMTimeMakeWithSeconds(seconds + 1e-7, 600000));
+    AVSampleCursor *cursor = [track makeSampleCursorWithPresentationTimeStamp:requested];
     if (!cursor) { error = "Cannot locate the requested video sample"; return nullptr; }
-    target = cursor.presentationTimeStamp;
+    target = timing.presentation(cursor.presentationTimeStamp);
     double actual = CMTimeGetSeconds(target);
     for (auto &frame : ahead) {
         if (frame && std::abs(frame->seconds - actual) < 1e-7) {
@@ -133,11 +136,12 @@ CVPixelBufferRef MovieDecoder::decode(double seconds,
             || !CMSampleBufferGetTotalSampleSize(sample)) { CFRelease(sample); continue; }
         sample = movie_sample(sample, format, error);
         if (!sample) break;
-        bool requested = CMTimeCompare(CMSampleBufferGetPresentationTimeStamp(sample), target) == 0;
+        CMTime presentation = CMSampleBufferGetOutputPresentationTimeStamp(sample);
+        bool requested = CMTimeCompare(presentation, target) == 0;
         decodedThrough = CMSampleBufferGetDecodeTimeStamp(sample);
         if (!CMTIME_IS_NUMERIC(decodedThrough)) decodedThrough = CMSampleBufferGetPresentationTimeStamp(sample);
         VTDecodeFrameFlags flags = kVTDecodeFrame_EnableAsynchronousDecompression;
-        if (CMTimeCompare(CMSampleBufferGetPresentationTimeStamp(sample), target) < 0)
+        if (CMTimeCompare(presentation, target) < 0)
             flags |= kVTDecodeFrame_DoNotOutputFrame;
         OSStatus status = VTDecompressionSessionDecodeFrame(session, sample, flags, nullptr, nullptr);
         CFRelease(sample);

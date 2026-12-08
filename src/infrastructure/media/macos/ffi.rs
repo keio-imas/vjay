@@ -21,7 +21,7 @@ unsafe extern "C" {
     pub fn vjay_movie_decode(handle: Raw, key: u64, error: *mut c_char, capacity: usize) -> i32;
     pub fn vjay_movie_encode(handle: Raw, key: u64, event: Raw, value: u64) -> bool;
     pub fn vjay_movie_duration(handle: Raw) -> f64;
-    pub fn vjay_movie_fps(handle: Raw) -> f64;
+    pub fn vjay_movie_frame_key(handle: Raw, seconds: f64) -> u64;
     pub fn vjay_movie_stat(handle: Raw, field: u32) -> u64;
     pub fn vjay_movie_destroy(handle: Raw);
 }

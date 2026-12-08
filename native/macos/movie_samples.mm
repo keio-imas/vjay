@@ -27,6 +27,12 @@ CMSampleBufferRef movie_sample(CMSampleBufferRef sample, CMVideoFormatDescriptio
             format, 1, 1, &timing, 1, &size, &result);
     }
     if (result) {
+        status = CMSampleBufferSetOutputPresentationTimeStamp(result,
+            CMSampleBufferGetOutputPresentationTimeStamp(sample));
+        if (status) {
+            error = "Cannot preserve HEVC output timestamp: " + std::to_string(status);
+            CFRelease(result); CFRelease(sample); return nullptr;
+        }
         CFArrayRef attachments = CMSampleBufferGetSampleAttachmentsArray(sample, false);
         if (attachments && CFArrayGetCount(attachments)) {
             CFArrayRef destination = CMSampleBufferGetSampleAttachmentsArray(result, true);

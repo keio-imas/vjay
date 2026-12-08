@@ -89,6 +89,10 @@ impl NativeMovie {
                     if s.load(Ordering::Acquire) {
                         return Ok(());
                     }
+                    let label = path
+                        .file_name()
+                        .unwrap_or(path.as_os_str())
+                        .to_string_lossy();
                     let path = CString::new(prepared.path.as_os_str().as_encoded_bytes())
                         .map_err(|_| "Invalid movie path")?;
                     let mut error = [0; 1024];
@@ -104,7 +108,10 @@ impl NativeMovie {
                             ffi::vjay_movie_decode(h.0, key, error.as_mut_ptr(), error.len())
                         };
                         if result < 0 {
-                            return Err(ffi::message(&error));
+                            return Err(format!(
+                                "{label} at frame {key}: {}",
+                                ffi::message(&error)
+                            ));
                         }
                         if result > 0 {
                             c.0.lock().map_err(|e| e.to_string())?.key = Some(key);
@@ -163,13 +170,9 @@ impl crate::gpu::GpuVideoDecoder for NativeMovie {
         if !seconds.is_finite() {
             return Err("Invalid video playhead".into());
         }
-        let fps = unsafe { ffi::vjay_movie_fps(self.handle.0) };
-        // Normalized controls use f32. Snap only sub-frame rounding noise at
-        // exact frame boundaries; do not round ordinary playback up a frame.
-        // Clamp after rounding: a time just before a loop can otherwise become
-        // the nonexistent frame at the exclusive end of the clip.
-        let frames = (self.duration() * fps - 1e-6).ceil().max(1.0) as u64;
-        let key = ((seconds.max(0.0) * fps + 1e-4).floor() as u64).min(frames - 1);
+        // Native sample bounds account for edit lists and video ending before
+        // audio. The full container duration still belongs to media transport.
+        let key = unsafe { ffi::vjay_movie_frame_key(self.handle.0, seconds) };
         if key != self.requested {
             self.wanted.store(key, Ordering::Release);
             unsafe { ffi::vjay_movie_request(self.handle.0, key) };

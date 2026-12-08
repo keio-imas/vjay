@@ -155,10 +155,9 @@ impl Session {
         }
         if !self.valid {
             return Err(self
-                .asset_sources
-                .activity()
-                .map(str::to_owned)
-                .or_else(|| self.error.clone())
+                .error
+                .clone()
+                .or_else(|| self.asset_sources.activity().map(str::to_owned))
                 .unwrap_or_else(|| "Patch is incomplete".into()));
         }
         if let Some(plan) = self.plan.as_mut() {

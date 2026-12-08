@@ -1,5 +1,6 @@
 #import "movie.hpp"
 #include <algorithm>
+#include <cmath>
 
 using Player = std::shared_ptr<MoviePlayer>;
 using Context = std::shared_ptr<MovieContext>;
@@ -107,6 +108,7 @@ extern "C" bool vjay_movie_open(void *handle, const char *path, char *error, siz
         std::string message;
         if (!player->decoder->open([NSString stringWithUTF8String:path],message)) { failure(message,error,capacity); return false; }
         player->duration = player->decoder->duration; player->fps = player->decoder->fps;
+        player->lastKey = player->decoder->lastKey;
         player->starts = player->decoder->starts;
         return true;
     }
@@ -127,7 +129,13 @@ extern "C" bool vjay_movie_encode(void *handle, uint64_t key, void *event, uint6
     }
 }
 extern "C" double vjay_movie_duration(void *handle) { return (*static_cast<Player *>(handle))->duration.load(); }
-extern "C" double vjay_movie_fps(void *handle) { return (*static_cast<Player *>(handle))->fps.load(); }
+extern "C" uint64_t vjay_movie_frame_key(void *handle, double seconds) {
+    auto &player = **static_cast<Player *>(handle);
+    // The actual final video sample bounds the key, even when audio lasts longer.
+    double frame = std::min(std::max(0.0, seconds) * player.fps.load() + 1e-4,
+        (double)player.lastKey.load());
+    return (uint64_t)std::floor(frame);
+}
 extern "C" uint64_t vjay_movie_stat(void *handle, unsigned field) {
     auto &player = *static_cast<Player *>(handle);
     return field == 0 ? player->starts.load() : field == 1 ? player->resets.load() : player->cacheHits.load();

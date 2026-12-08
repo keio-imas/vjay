@@ -5,6 +5,7 @@ fn main() {
         "movie_decode.mm",
         "movie_gpu.mm",
         "movie_samples.mm",
+        "movie_timing.mm",
     ] {
         println!("cargo:rerun-if-changed=../../native/macos/{file}");
     }
@@ -18,6 +19,7 @@ fn main() {
                 "../../native/macos/movie_decode.mm",
                 "../../native/macos/movie_gpu.mm",
                 "../../native/macos/movie_samples.mm",
+                "../../native/macos/movie_timing.mm",
             ])
             .flag("-std=c++17")
             .flag("-fobjc-arc")

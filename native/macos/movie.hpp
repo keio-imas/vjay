@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <vector>
 
 struct MovieContext {
     // Only the runtime's GPU producer thread accesses batch state. Decoder
@@ -38,6 +39,14 @@ struct MovieUniforms {
     simd_float4 geometry; // display origin xy, display size zw
     simd_float4 coefficients; // Kr, Kb, full range, unused
 };
+struct MovieTiming {
+    std::vector<CMTimeMapping> edits;
+    CMTime first = kCMTimeZero, last = kCMTimeZero;
+    bool open(AVAssetTrack *, std::string &);
+    CMTime source(CMTime) const;
+    CMTime presentation(CMTime) const;
+    CMTime convert(CMTime, bool inverse) const;
+};
 struct MovieDecoder {
     AVURLAsset *asset = nil;
     AVAssetTrack *track = nil;
@@ -50,6 +59,8 @@ struct MovieDecoder {
     std::mutex outputMutex;
     CMTime target = kCMTimeZero;
     CMTime decodedThrough = kCMTimeInvalid;
+    MovieTiming timing;
+    uint64_t lastKey = 0;
     double duration = 0, fps = 30, position = -1;
     CGAffineTransform transform = CGAffineTransformIdentity;
     OSStatus callbackError = noErr;
@@ -68,6 +79,7 @@ struct MoviePlayer : std::enable_shared_from_this<MoviePlayer> {
     std::array<std::shared_ptr<MovieFrame>, 4> frames;
     std::mutex mutex;
     std::atomic<uint64_t> wanted{0}, cacheHits{0}, starts{0}, resets{0};
+    std::atomic<uint64_t> lastKey{0};
     std::atomic<unsigned> inFlight{0};
     std::atomic<double> duration{0}, fps{30};
     uint64_t age = 0;
