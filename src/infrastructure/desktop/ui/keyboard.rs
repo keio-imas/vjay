@@ -52,6 +52,9 @@ impl Editor {
         if self.palette_key(event, window, cx) {
             return;
         }
+        if self.insert_key(event, window, cx) {
+            return;
+        }
         if self.font_search_focused(window, cx)
             || self.binding_search_focused(window, cx)
             || self.text_editing(window, cx)

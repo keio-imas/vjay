@@ -1,16 +1,12 @@
 use super::*;
 pub(super) struct Palette {
     pub screen: Position,
-    pub graph: Position,
     pub search: Entity<text_field::TextField>,
     pub selected: usize,
 }
 impl Editor {
     pub(super) fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let cursor = position(window.mouse_position());
-        let graph = self
-            .world_pointer(cursor)
-            .unwrap_or_else(|| self.next_node_position());
         let search = cx.new(|cx| text_field::TextField::new(String::new(), false, cx));
         cx.observe(&search, |this, _, cx| {
             if let Some(p) = this.palette.as_mut() {
@@ -30,7 +26,6 @@ impl Editor {
                 x: cursor.x + 12.0,
                 y: cursor.y,
             },
-            graph,
             search,
             selected: 0,
         });
@@ -43,21 +38,10 @@ impl Editor {
         let Some(p) = &self.palette else {
             return Vec::new();
         };
-        let query = p.search.read(cx).text.to_lowercase();
-        let mut entries = self
-            .session()
-            .catalog()
-            .iter()
-            .copied()
-            .filter(|d| {
-                query.is_empty()
-                    || format!("{} {}", d.name, d.category)
-                        .to_lowercase()
-                        .contains(&query)
-            })
-            .collect::<Vec<_>>();
-        entries.sort_by_key(|d| (d.category, d.name));
-        entries
+        node_search::matching(
+            self.session().catalog().iter().copied(),
+            &p.search.read(cx).text,
+        )
     }
     pub(super) fn palette_key(
         &mut self,
@@ -96,16 +80,10 @@ impl Editor {
         true
     }
     fn palette_add(&mut self, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(palette) = self.palette.as_ref() else {
+        if self.palette.is_none() {
             return;
-        };
-        let position = palette.graph;
-        let result = self.session_mut().add_node(kind, position);
-        if let Ok(id) = result.as_ref() {
-            self.selection.only(*id);
-            self.selected_control = None;
         }
-        self.apply(result);
+        self.create_node(kind);
         self.palette = None;
         window.focus(&self.focus, cx);
         cx.notify();
@@ -143,6 +121,14 @@ impl Editor {
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.palette_add(kind, window, cx)),
                     ),
+            );
+        }
+        if entries.is_empty() {
+            list = list.child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child("No matching nodes"),
             );
         }
         Some(

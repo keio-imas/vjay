@@ -32,6 +32,7 @@ mod library;
 mod lifecycle;
 mod midi;
 mod node_previews;
+mod node_search;
 mod output;
 mod palette;
 mod panels;

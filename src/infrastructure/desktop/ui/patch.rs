@@ -151,7 +151,8 @@ impl Editor {
                         MouseButton::Right,
                         cx.listener(|this, event: &MouseDownEvent, window, cx| {
                             window.focus(&this.focus, cx);
-                            this.open_insert(position(event.position));
+                            this.open_insert(position(event.position), window, cx);
+                            cx.stop_propagation();
                             cx.notify();
                         }),
                     )

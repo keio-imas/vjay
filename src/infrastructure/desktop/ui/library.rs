@@ -14,20 +14,14 @@ impl Editor {
             .collect::<Vec<_>>();
         categories.sort_unstable();
         categories.dedup();
-        let mut matches = self
-            .session()
-            .catalog()
-            .iter()
-            .copied()
-            .filter(|descriptor| {
-                self.category.is_none_or(|c| c == descriptor.category)
-                    && (query.is_empty()
-                        || format!("{} {}", descriptor.name, descriptor.category)
-                            .to_lowercase()
-                            .contains(&query))
-            })
-            .collect::<Vec<_>>();
-        matches.sort_by_key(|descriptor| (descriptor.category, descriptor.name));
+        let matches = node_search::matching(
+            self.session()
+                .catalog()
+                .iter()
+                .copied()
+                .filter(|d| self.category.is_none_or(|c| c == d.category)),
+            &query,
+        );
         let mut list = div()
             .id("node-results")
             .pb_3()
@@ -40,7 +34,7 @@ impl Editor {
         let mut category = "";
         for &descriptor in &matches {
             let type_id = descriptor.type_id;
-            if descriptor.category != category {
+            if descriptor.category != category && query.trim().is_empty() {
                 category = descriptor.category;
                 list = list.child(
                     div()
@@ -139,7 +133,12 @@ impl Editor {
                     .flex_col()
                     .gap_2()
                     .child(div().text_xs().text_color(rgb(MUTED)).child("Search nodes"))
-                    .children(self.search.clone())
+                    .child(
+                        div()
+                            .id("node-search-field")
+                            .debug_selector(|| "node-search-field".into())
+                            .children(self.search.clone()),
+                    )
                     .child(
                         button("category-menu", self.category.unwrap_or("All categories"))
                             .text_xs()
@@ -200,21 +199,37 @@ impl Editor {
             .into_any_element()
     }
     pub(super) fn next_node_position(&self) -> Position {
-        let count = self.session().project().graph.nodes().len();
         if let Some(bounds) = self.patch_bounds.get() {
             Position {
-                x: (f32::from(bounds.size.width) * 0.35 - self.pan.x) / self.zoom
-                    + (count % 4) as f32 * 24.0,
-                y: (60.0 - self.pan.y) / self.zoom + (count % 5) as f32 * 28.0,
+                x: (f32::from(bounds.size.width) * 0.5 - self.pan.x) / self.zoom,
+                y: (f32::from(bounds.size.height) * 0.5 - self.pan.y) / self.zoom,
             }
         } else {
             Position { x: 40.0, y: 60.0 }
         }
     }
+    pub(super) fn center_new_node(&mut self, id: NodeId) {
+        let Some(bounds) = self.patch_bounds.get() else {
+            return;
+        };
+        let Ok(record) = self.session().project().graph.node(id) else {
+            return;
+        };
+        let height = self.node_height(record);
+        let position = Position {
+            x: (((f32::from(bounds.size.width) - patch::NODE_WIDTH * self.zoom) * 0.5).max(8.0)
+                - self.pan.x)
+                / self.zoom,
+            y: (((f32::from(bounds.size.height) - height * self.zoom) * 0.5).max(8.0) - self.pan.y)
+                / self.zoom,
+        };
+        self.session_mut().move_node(id, position);
+    }
     pub(super) fn create_node(&mut self, type_id: &str) {
         let position = self.next_node_position();
         let result = self.session_mut().add_node(type_id, position);
         if let Ok(id) = &result {
+            self.center_new_node(*id);
             self.selection.only(*id);
             self.selected_control = None;
         }
@@ -246,7 +261,6 @@ impl Editor {
         .detach();
     }
     pub(super) fn import_video(&mut self, path: std::path::PathBuf, target: Option<NodeId>) {
-        let position = self.next_node_position();
         let still = target.is_some_and(|id| self.session().schema(id).capabilities.still_image)
             || (target.is_none()
                 && path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
@@ -261,7 +275,7 @@ impl Editor {
         };
         if let Ok(id) = &result {
             if target.is_none() {
-                self.session_mut().move_node(*id, position);
+                self.center_new_node(*id);
             }
             self.selection.only(*id);
             self.selected_control = None;

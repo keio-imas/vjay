@@ -77,7 +77,7 @@ impl Render for Editor {
             .on_mouse_move(cx.listener(Self::mouse_move))
             .on_key_down(cx.listener(Self::key_down))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                if this.palette.is_some() {
+                if this.palette.is_some() || this.insert_menu.is_some() {
                     this.key_down(event, window, cx);
                 }
             }))

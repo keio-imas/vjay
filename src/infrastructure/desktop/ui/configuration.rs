@@ -26,6 +26,10 @@ impl Editor {
             .as_ref()
             .is_some_and(|p| p.search.read(cx).focus.is_focused(window))
             || self
+                .insert_menu
+                .as_ref()
+                .is_some_and(|menu| menu.search.read(cx).focus.is_focused(window))
+            || self
                 .search
                 .as_ref()
                 .is_some_and(|input| input.read(cx).focus.is_focused(window))

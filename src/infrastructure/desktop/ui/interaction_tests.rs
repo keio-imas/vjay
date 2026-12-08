@@ -197,6 +197,9 @@ fn right_click_wire_opens_compatible_insert_menu_and_splices_only_selected_edge(
     cx.simulate_mouse_up(pointer, MouseButton::Right, Modifiers::none());
     cx.run_until_parked();
     assert!(cx.read(|cx| view.read(cx).insert_menu.is_some()));
+    center(cx, "insert-menu");
+    cx.simulate_input("transform");
+    cx.run_until_parked();
     let button = center(cx, "insert-Transform");
     cx.simulate_click(button, Modifiers::none());
     cx.run_until_parked();
@@ -257,6 +260,7 @@ fn multiline_shader_editor_handles_unicode_selection_and_vertical_navigation(
 mod extensions;
 mod keyboard;
 mod midi;
+mod node_creation;
 mod parameters;
 mod selection;
 mod slider;

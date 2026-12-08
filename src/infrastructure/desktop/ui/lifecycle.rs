@@ -40,7 +40,13 @@ impl Editor {
             },
         };
         let search = cx.new(|cx| text_field::TextField::new(String::new(), false, cx));
-        cx.observe(&search, |_, _, cx| cx.notify()).detach();
+        cx.observe(&search, |this, input, cx| {
+            if !input.read(cx).text.trim().is_empty() {
+                this.category = None;
+            }
+            cx.notify();
+        })
+        .detach();
         editor.search = Some(search);
         editor.playback = Some(cx.spawn(async move |entity, cx| {
             let origin = std::time::Instant::now();

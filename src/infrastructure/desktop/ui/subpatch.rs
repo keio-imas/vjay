@@ -103,7 +103,10 @@ impl Editor {
                         if let Some(path) = paths.first() {
                             let r = this.session_mut().load_subpatch_file(path.clone(), anchor);
                             match r {
-                                Ok(id) => this.selection.only(id),
+                                Ok(id) => {
+                                    this.center_new_node(id);
+                                    this.selection.only(id);
+                                }
                                 Err(e) => this.message = e,
                             }
                         }

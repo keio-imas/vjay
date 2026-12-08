@@ -5,9 +5,16 @@ pub(super) struct InsertMenu {
     pub edge: Connection,
     pub screen: Position,
     pub graph: Position,
+    pub search: Entity<text_field::TextField>,
+    pub selected: usize,
 }
 impl Editor {
-    pub(super) fn open_insert(&mut self, pointer: Position) {
+    pub(super) fn open_insert(
+        &mut self,
+        pointer: Position,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(point) = self.world_pointer(pointer) else {
             return;
         };
@@ -43,11 +50,97 @@ impl Editor {
         if edge.is_none() {
             self.open_patch_menu(pointer);
         }
-        self.insert_menu = edge.map(|edge| InsertMenu {
-            edge,
-            screen: pointer,
-            graph: point,
+        self.palette = None;
+        self.insert_menu = edge.map(|edge| {
+            let search = cx.new(|cx| text_field::TextField::new(String::new(), false, cx));
+            cx.observe(&search, |this, _, cx| {
+                if let Some(menu) = this.insert_menu.as_mut() {
+                    menu.selected = 0;
+                }
+                cx.notify();
+            })
+            .detach();
+            InsertMenu {
+                edge,
+                screen: pointer,
+                graph: point,
+                search,
+                selected: 0,
+            }
         });
+        // The context menu is opened during mouse-down. Focus it after the
+        // event's remaining handlers have finished focusing the canvas.
+        cx.defer_in(window, |this, window, cx| {
+            if let Some(menu) = &this.insert_menu {
+                window.focus(&menu.search.read(cx).focus.clone(), cx);
+            }
+        });
+    }
+    fn insert_matches(
+        &self,
+        cx: &Context<Self>,
+    ) -> Vec<&'static vjay_domain::node::NodeDescriptor> {
+        let Some(menu) = &self.insert_menu else {
+            return Vec::new();
+        };
+        node_search::matching(
+            self.session()
+                .catalog()
+                .iter()
+                .copied()
+                .filter(|d| self.session().can_insert(menu.edge, d.type_id)),
+            &menu.search.read(cx).text,
+        )
+    }
+    fn insert_add(&mut self, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(menu) = &self.insert_menu else {
+            return;
+        };
+        let (edge, position) = (menu.edge, menu.graph);
+        let result = self.session_mut().insert_node(edge, kind, position);
+        if let Ok(id) = &result {
+            self.selection.only(*id);
+            self.selected_control = None;
+        }
+        self.apply(result);
+        self.insert_menu = None;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+    pub(super) fn insert_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(menu) = &self.insert_menu else {
+            return false;
+        };
+        let entries = self.insert_matches(cx);
+        match event.keystroke.key.as_str() {
+            "enter" => {
+                if let Some(node) = entries.get(menu.selected) {
+                    self.insert_add(node.type_id, window, cx);
+                }
+            }
+            "up" | "down" => {
+                let menu = self.insert_menu.as_mut().unwrap();
+                menu.selected = if event.keystroke.key == "up" {
+                    menu.selected.saturating_sub(1)
+                } else {
+                    (menu.selected + 1).min(entries.len().saturating_sub(1))
+                };
+                cx.notify();
+            }
+            "tab" => {
+                self.insert_menu = None;
+                window.focus(&self.focus, cx);
+                cx.notify();
+            }
+            _ => return false,
+        }
+        cx.stop_propagation();
+        true
     }
     pub(super) fn insert_popup(
         &self,
@@ -57,39 +150,30 @@ impl Editor {
     ) -> Option<gpui::AnyElement> {
         let menu = self.insert_menu.as_ref()?;
         let edge = menu.edge;
-        let position = menu.graph;
-        let entries = self
-            .session()
-            .catalog()
-            .iter()
-            .copied()
-            .filter(|descriptor| self.session().can_insert(edge, descriptor.type_id))
-            .map(|descriptor| {
-                let type_id = descriptor.type_id;
-                button(
-                    SharedString::from(format!("insert-{type_id}")),
-                    descriptor.name,
-                )
-                .debug_selector(move || format!("insert-{type_id}"))
-                .text_sm()
-                .flex_shrink_0()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let result = this.session_mut().insert_node(edge, type_id, position);
-                    if let Ok(id) = &result {
-                        this.selection.only(*id);
-                        this.selected_control = None;
-                    }
-                    this.apply(result);
-                    this.insert_menu = None;
-                    cx.notify();
-                }))
-            });
+        let matches = self.insert_matches(cx);
+        let entries = matches.iter().enumerate().map(|(index, descriptor)| {
+            let type_id = descriptor.type_id;
+            button(
+                SharedString::from(format!("insert-{type_id}")),
+                descriptor.name,
+            )
+            .debug_selector(move || format!("insert-{type_id}"))
+            .text_sm()
+            .flex_shrink_0()
+            .when(index == menu.selected, |e| {
+                e.bg(rgb(SURFACE)).text_color(rgb(ACCENT))
+            })
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.insert_add(type_id, window, cx);
+            }))
+        });
         Some(
             div()
                 .id("insert-menu")
                 .debug_selector(|| "insert-menu".into())
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                .on_mouse_down_out(cx.listener(|this, _, window, cx| {
                     this.insert_menu = None;
+                    window.focus(&this.focus, cx);
                     cx.notify();
                 }))
                 .on_scroll(|_, _, cx| cx.stop_propagation())
@@ -97,7 +181,7 @@ impl Editor {
                 .left(px(menu.screen.x.min(width - 260.0).max(0.0)))
                 .top(px(menu.screen.y.min(height - 380.0).max(0.0)))
                 .w(px(250.0))
-                .max_h(px(360.0))
+                .h(px(360.0))
                 .flex()
                 .flex_col()
                 .gap_1()
@@ -106,7 +190,7 @@ impl Editor {
                 .border_1()
                 .border_color(rgb(BORDER))
                 .shadow_lg()
-                .overflow_y_scroll()
+                .overflow_hidden()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(
                     div()
@@ -116,7 +200,21 @@ impl Editor {
                         .text_color(rgb(MUTED))
                         .child("Insert into connection"),
                 )
-                .children(entries)
+                .child(menu.search.clone())
+                .child(
+                    div()
+                        .id("insert-results")
+                        .debug_selector(|| "insert-results".into())
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .children(entries)
+                        .when(matches.is_empty(), |e| {
+                            e.child(div().text_xs().child("No compatible nodes match"))
+                        }),
+                )
                 .child(
                     button("disconnect-wire", "Disconnect")
                         .debug_selector(|| "disconnect-wire".into())

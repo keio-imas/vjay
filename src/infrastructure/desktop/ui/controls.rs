@@ -68,6 +68,16 @@ impl Editor {
                                 move |this, _, _, cx| {
                                     match this.session_mut().add_control(widget) {
                                         Ok(id) => {
+                                            if let Some(node) = this
+                                                .session()
+                                                .project()
+                                                .controls
+                                                .iter()
+                                                .find(|c| c.id == id)
+                                                .map(|c| c.node)
+                                            {
+                                                this.center_new_node(node);
+                                            }
                                             this.selected_control = Some(id);
                                             this.selection.clear();
                                         }
