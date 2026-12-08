@@ -12,7 +12,8 @@ impl Session {
         let type_id = self
             .catalog()
             .iter()
-            .find(|d| d.capabilities.widget == Some(desired))
+            .filter(|d| d.capabilities.widget == Some(desired))
+            .min_by_key(|d| d.capabilities.parameter_state.is_none())
             .map(|d| d.type_id)
             .ok_or("No registered node supports this control")?;
         let count = self.project.graph.nodes().len();
@@ -114,6 +115,13 @@ impl Session {
         Ok(())
     }
     pub fn control_value(&self, control: &ControlBinding) -> f32 {
+        if control.target == ControlTarget::Parameter
+            && let Some(binding) = self.schema(control.node).capabilities.parameter_state
+            && control.parameter == binding.parameter
+            && let Some(value) = self.signals.output(control.node, binding.output)
+        {
+            return value;
+        }
         if control.target == ControlTarget::Parameter
             && let Some(binding) = self.schema(control.node).capabilities.value_control
             && control.parameter == binding.parameter

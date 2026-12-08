@@ -18,24 +18,6 @@ static CONSTANT: NodeDescriptor = NodeDescriptor {
     parameters: &[P::new("Value", -1000000.0, 1000000.0, 0.0)],
 };
 
-static SLIDER: NodeDescriptor = NodeDescriptor {
-    type_id: ids::SLIDER,
-    category: "Controls",
-    capabilities: Capabilities {
-        widget: Some(WidgetKind::Slider),
-        range_parameters: Some([1, 2]),
-        ..Capabilities::NONE
-    },
-    name: "Slider",
-    inputs: &[],
-    outputs: &[Port::scalar("Value")],
-    parameters: &[
-        P::new("Value", -1000000.0, 1000000.0, 0.0),
-        P::new("Minimum", -1000000.0, 1000000.0, 0.0),
-        P::new("Maximum", -1000000.0, 1000000.0, 1.0),
-    ],
-};
-
 static KNOB: NodeDescriptor = NodeDescriptor {
     type_id: ids::KNOB,
     category: "Controls",
@@ -116,14 +98,6 @@ pub(super) fn register(registry: &mut NodeRegistry) {
     registry
         .register(SignalNode {
             descriptor: &CONSTANT,
-            evaluate: scalar::copy,
-            cells: 0,
-            tap: None,
-        })
-        .expect("valid built-in definition");
-    registry
-        .register(SignalNode {
-            descriptor: &SLIDER,
             evaluate: scalar::copy,
             cells: 0,
             tap: None,

@@ -259,6 +259,7 @@ mod keyboard;
 mod midi;
 mod parameters;
 mod selection;
+mod slider;
 
 #[gpui::test]
 fn node_browser_and_status_fit_small_window_without_expanding_the_canvas(cx: &mut TestAppContext) {

@@ -289,6 +289,7 @@ mod preferences;
 
 mod anime_club;
 mod readout;
+mod slider;
 mod subpatch;
 mod transport;
 

@@ -4,11 +4,14 @@ impl Session {
     pub fn set_parameter(&mut self, node: NodeId, parameter: usize, value: f32) -> PortResult<()> {
         let trigger = self.project.graph.node(node).is_ok_and(|record| {
             let caps = self.descriptor(&record.type_id).capabilities;
-            caps.value_control.is_some_and(|binding| {
-                binding.parameter == parameter && binding.request_trigger_output.is_some()
-            }) || caps.momentary_parameter == Some(parameter)
-                && value > 0.0
-                && record.parameters[parameter] <= 0.0
+            caps.parameter_state
+                .is_some_and(|binding| binding.parameter == parameter)
+                || caps.value_control.is_some_and(|binding| {
+                    binding.parameter == parameter && binding.request_trigger_output.is_some()
+                })
+                || caps.momentary_parameter == Some(parameter)
+                    && value > 0.0
+                    && record.parameters[parameter] <= 0.0
         });
         self.project
             .graph

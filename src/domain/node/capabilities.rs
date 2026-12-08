@@ -111,8 +111,16 @@ pub struct ValueReadoutBinding {
     pub inputs: [usize; 2],
     pub outputs: [usize; 2],
 }
+/// An editable parameter whose current runtime value is published by a node.
+/// Edits emit a host trigger, including writes of the same stored parameter.
+#[derive(Clone, Copy, Debug)]
+pub struct ParameterStateBinding {
+    pub parameter: usize,
+    pub output: usize,
+}
 #[derive(Clone, Copy, Debug)]
 pub struct Capabilities {
+    pub parameter_state: Option<ParameterStateBinding>,
     pub rate: Option<RateBinding>,
     pub value_control: Option<ValueControlBinding>,
     pub transport: Option<crate::transport::TransportBinding>,
@@ -133,6 +141,7 @@ pub struct Capabilities {
 }
 impl Capabilities {
     pub const NONE: Self = Self {
+        parameter_state: None,
         rate: None,
         value_control: None,
         transport: None,

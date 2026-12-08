@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": 0,
+      "kind": "Output",
+      "parameters": [],
+      "settings": {
+        "label": "PROGRAM",
+        "preview": false,
+        "port_version": 0
+      }
+    },
+    {
+      "id": 1,
+      "kind": "Pattern",
+      "parameters": [
+        8,
+        0.4,
+        35
+      ],
+      "settings": {
+        "label": "SOURCE",
+        "preview": true,
+        "port_version": 0
+      }
+    },
+    {
+      "id": 2,
+      "kind": "Transform",
+      "parameters": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "settings": {
+        "label": "ROTATION",
+        "preview": true,
+        "port_version": 0
+      }
+    },
+    {
+      "id": 3,
+      "kind": "Slider",
+      "parameters": [
+        0,
+        -180,
+        180
+      ],
+      "settings": {
+        "label": "ROTATION CONTROL",
+        "preview": false,
+        "port_version": 1
+      }
+    },
+    {
+      "id": 4,
+      "kind": "Button",
+      "parameters": [
+        0
+      ],
+      "settings": {
+        "label": "RANDOMIZE",
+        "preview": false,
+        "port_version": 0
+      }
+    },
+    {
+      "id": 5,
+      "kind": "Counter",
+      "parameters": [
+        0
+      ],
+      "settings": {
+        "preview": false,
+        "port_version": 0
+      }
+    },
+    {
+      "id": 6,
+      "kind": "Modulo",
+      "parameters": [
+        0,
+        65536
+      ],
+      "settings": {
+        "label": "SEED RANGE",
+        "preview": false,
+        "port_version": 0
+      }
+    },
+    {
+      "id": 7,
+      "kind": "SignalNoise",
+      "parameters": [
+        0,
+        -180,
+        180,
+        0,
+        0
+      ],
+      "settings": {
+        "label": "RANDOM VALUE",
+        "preview": false,
+        "port_version": 0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": 1,
+      "output": 0,
+      "to": 2,
+      "input": 0
+    },
+    {
+      "from": 2,
+      "output": 0,
+      "to": 0,
+      "input": 0
+    },
+    {
+      "from": 3,
+      "output": 0,
+      "to": 2,
+      "input": 4
+    },
+    {
+      "from": 4,
+      "output": 1,
+      "to": 5,
+      "input": 0
+    },
+    {
+      "from": 5,
+      "output": 0,
+      "to": 6,
+      "input": 0
+    },
+    {
+      "from": 6,
+      "output": 0,
+      "to": 7,
+      "input": 3
+    },
+    {
+      "from": 7,
+      "output": 0,
+      "to": 3,
+      "input": 0
+    },
+    {
+      "from": 4,
+      "output": 1,
+      "to": 3,
+      "input": 1
+    }
+  ],
+  "positions": [
+    {
+      "node": 0,
+      "position": {
+        "x": 1320,
+        "y": 330
+      }
+    },
+    {
+      "node": 1,
+      "position": {
+        "x": 290,
+        "y": 330
+      }
+    },
+    {
+      "node": 2,
+      "position": {
+        "x": 1060,
+        "y": 330
+      }
+    },
+    {
+      "node": 3,
+      "position": {
+        "x": 800,
+        "y": 330
+      }
+    },
+    {
+      "node": 4,
+      "position": {
+        "x": 20,
+        "y": 40
+      }
+    },
+    {
+      "node": 5,
+      "position": {
+        "x": 280,
+        "y": 40
+      }
+    },
+    {
+      "node": 6,
+      "position": {
+        "x": 540,
+        "y": 40
+      }
+    },
+    {
+      "node": 7,
+      "position": {
+        "x": 800,
+        "y": 40
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": 0,
+      "node": 4,
+      "parameter": 0,
+      "position": {
+        "x": 12,
+        "y": 12
+      },
+      "size": {
+        "x": 240,
+        "y": 80
+      },
+      "widget": "Button",
+      "target": "Parameter",
+      "label": "Randomize rotation"
+    },
+    {
+      "id": 1,
+      "node": 3,
+      "parameter": 0,
+      "position": {
+        "x": 12,
+        "y": 104
+      },
+      "size": {
+        "x": 240,
+        "y": 110
+      },
+      "widget": "Slider",
+      "target": "Parameter",
+      "label": "Rotation"
+    }
+  ],
+  "assets": [],
+  "output": 0,
+  "workspace": {
+    "library_width": 180,
+    "inspector_width": 260,
+    "top_height": 350,
+    "preview_ratio": 0.45,
+    "patch_zoom": 0.6
+  }
+}

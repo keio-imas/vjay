@@ -1,4 +1,5 @@
 use super::*;
+use vjay_application::project::ControlBinding;
 
 #[derive(Clone)]
 pub(super) enum Target {
@@ -99,12 +100,12 @@ impl Editor {
                 .unwrap_or_default(),
             Target::Number(id, p) => self
                 .session()
-                .project()
-                .graph
-                .node(id)
-                .ok()
-                .and_then(|n| n.parameters.get(p))
-                .map_or_else(String::new, ToString::to_string),
+                .control_value(&ControlBinding {
+                    node: id,
+                    parameter: p,
+                    ..Default::default()
+                })
+                .to_string(),
             Target::ControlLabel(id) => self
                 .session()
                 .project()

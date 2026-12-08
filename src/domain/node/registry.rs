@@ -91,6 +91,11 @@ fn valid_capabilities(d: &NodeDescriptor) -> bool {
             && [m.looping, m.start, m.end, m.seek]
                 .into_iter()
                 .all(|i| i.is_none_or(parameter))
+    }) && c.parameter_state.is_none_or(|binding| {
+        parameter(binding.parameter)
+            && d.outputs
+                .get(binding.output)
+                .is_some_and(|p| p.signal == SignalType::Scalar)
     }) && c.program_output.is_none_or(|i| {
         d.inputs
             .get(i)

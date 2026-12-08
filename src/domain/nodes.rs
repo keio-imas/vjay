@@ -16,6 +16,7 @@ pub(crate) mod media_device;
 pub(crate) mod noise;
 pub(crate) mod null;
 pub(crate) mod seek_control;
+pub(crate) mod slider;
 pub(crate) mod sources;
 pub(crate) mod spatial;
 pub(crate) mod spatial3d;

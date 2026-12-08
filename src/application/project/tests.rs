@@ -3,6 +3,56 @@ use vjay_domain::builtins::registry as builtin_registry;
 use vjay_domain::{builtins::ids, graph::Connection};
 
 #[test]
+fn legacy_slider_parameter_connections_migrate_once_and_keep_controls() {
+    let nodes = builtin_registry();
+    let mut project = Project::empty(&nodes).unwrap();
+    let source = project.graph.add("Constant", &nodes).unwrap();
+    let slider = project.graph.add("Slider", &nodes).unwrap();
+    for node in [source, slider] {
+        project.positions.push(NodePosition {
+            node,
+            position: Point { x: 0.0, y: 0.0 },
+        });
+    }
+    for parameter in 0..3 {
+        project
+            .graph
+            .connect(Connection {
+                from: source,
+                output: 0,
+                to: slider,
+                input: parameter + 2,
+            })
+            .unwrap();
+    }
+    project.controls.push(ControlBinding {
+        node: slider,
+        ..Default::default()
+    });
+    let mut old = project.document();
+    old.nodes
+        .iter_mut()
+        .find(|n| n.id == slider)
+        .unwrap()
+        .settings
+        .port_version = 0;
+    for edge in &mut old.connections {
+        if edge.to == slider {
+            edge.input -= 2;
+        }
+    }
+    let restored = Project::restore(old, &nodes).unwrap();
+    assert!(restored.graph.connections().eq(project.graph.connections()));
+    assert_eq!(restored.controls[0].parameter, 0);
+    assert_eq!(
+        restored.graph.node(slider).unwrap().settings.port_version,
+        1
+    );
+    let again = Project::restore(restored.document(), &nodes).unwrap();
+    assert!(again.graph.connections().eq(project.graph.connections()));
+}
+
+#[test]
 fn roundtrip_preserves_patch_and_performance_bindings() {
     let f = builtin_registry();
     let project = Project::demo(&f).unwrap();

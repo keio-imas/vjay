@@ -19,6 +19,7 @@ pub fn registry() -> NodeRegistry {
     crate::nodes::data_mosh::register(&mut registry);
     crate::nodes::extra_nodes::register(&mut registry);
     crate::nodes::control_nodes::register(&mut registry);
+    crate::nodes::slider::register(&mut registry);
     crate::nodes::visual_nodes::register(&mut registry);
     crate::nodes::math_nodes::register(&mut registry);
     crate::nodes::annotations::register(&mut registry);
