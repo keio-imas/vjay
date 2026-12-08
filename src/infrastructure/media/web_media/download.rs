@@ -31,7 +31,6 @@ pub(super) fn run(
     cancel: &AtomicBool,
     process: &Arc<Mutex<Option<Child>>>,
 ) -> PortResult<()> {
-    let log = root.join("download.log");
     let mut command = Command::new(executable);
     command
         .args([
@@ -41,7 +40,6 @@ pub(super) fn run(
             "--playlist-items",
             "1",
             "--no-progress",
-            "--no-warnings",
             "--no-plugin-dirs",
             "--socket-timeout",
             "15",
@@ -54,24 +52,64 @@ pub(super) fn run(
             "--match-filter",
             "!is_live",
             "--merge-output-format",
-            "mkv",
+            "mp4",
             "--remux-video",
-            "mkv",
+            "mp4",
+            "--js-runtimes",
+            "node",
         ])
         .arg("-f")
         .arg(format!(
-            "bv*[height<={height}][vcodec^=avc1]+ba/b[height<={height}]/best[height<={height}]"
+            "bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/b[height<=?{height}][ext=mp4][vcodec^=?avc1]/bv*[height<={height}][vcodec^=avc1]+ba"
         ))
         .arg("-o")
         .arg(root.join("source.%(ext)s"))
-        .env("DENO_DIR", root.join("deno-cache"))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::from(File::create(&log).map_err(|e| e.to_string())?));
+        .env("DENO_DIR", root.join("deno-cache"));
     if ffmpeg.is_absolute() || ffmpeg.components().count() > 1 {
         command.arg("--ffmpeg-location").arg(ffmpeg);
     }
     command.arg("--").arg(url);
+    execute(command, root, cancel, process)
+}
+pub(super) fn remux(
+    ffmpeg: &Path,
+    source: &Path,
+    root: &Path,
+    cancel: &AtomicBool,
+    process: &Arc<Mutex<Option<Child>>>,
+) -> PortResult<()> {
+    let mut command = Command::new(ffmpeg);
+    command
+        .args(["-v", "error", "-nostdin", "-i"])
+        .arg(source)
+        .args([
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-c:v",
+            "copy",
+            "-tag:v",
+            "avc1",
+            "-c:a",
+            "aac",
+            "-movflags",
+            "+faststart",
+        ])
+        .arg(root.join(cache::MEDIA_FILE));
+    execute(command, root, cancel, process)
+}
+fn execute(
+    mut command: Command,
+    root: &Path,
+    cancel: &AtomicBool,
+    process: &Arc<Mutex<Option<Child>>>,
+) -> PortResult<()> {
+    let log = root.join("download.log");
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::from(File::create(&log).map_err(|e| e.to_string())?));
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -83,9 +121,12 @@ pub(super) fn run(
     if cancel.load(Ordering::Acquire) {
         return Err("URL import cancelled".into());
     }
-    let child = command
-        .spawn()
-        .map_err(|e| format!("Cannot start yt-dlp: {e}"))?;
+    let child = command.spawn().map_err(|e| {
+        format!(
+            "Cannot start {}: {e}. Check the URL video dependencies in docs/BUILD.md",
+            command.get_program().to_string_lossy()
+        )
+    })?;
     *slot = Some(child);
     drop(slot);
     let start = Instant::now();
@@ -130,7 +171,7 @@ pub(super) fn run(
         .map_err(|_| "Downloader process is unavailable")?
         .take();
     result?;
-    let bytes = std::fs::metadata(root.join("source.mkv"))
+    let bytes = std::fs::metadata(root.join(cache::MEDIA_FILE))
         .map_err(|e| e.to_string())?
         .len();
     if bytes == 0 || bytes > cache::CLIP_LIMIT {

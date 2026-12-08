@@ -28,14 +28,9 @@ impl Args {
             ffmpeg: "ffmpeg".into(),
             ffprobe: "ffprobe".into(),
             output_window: false,
-            ytdlp: {
-                let local = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".venv-web/bin/yt-dlp");
-                if local.is_file() {
-                    local
-                } else {
-                    "yt-dlp".into()
-                }
-            },
+            ytdlp: vjay_infrastructure::web_media::default_executable(std::path::Path::new(env!(
+                "CARGO_MANIFEST_DIR"
+            ))),
         };
         let mut input = std::env::args().skip(1);
         while let Some(flag) = input.next() {

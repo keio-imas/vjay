@@ -14,6 +14,21 @@ use vjay_application::{
 use vjay_domain::execution::AssetRequest;
 mod cache;
 mod download;
+/// The composition root selects the local tool; downloaded media stays behind
+/// AssetSourceFactory and the platform's normal GPU decoder.
+pub fn default_executable(root: &std::path::Path) -> PathBuf {
+    let script = if std::env::consts::EXE_EXTENSION == "exe" {
+        "Scripts/yt-dlp.exe"
+    } else {
+        "bin/yt-dlp"
+    };
+    let local = root.join(".venv-web").join(script);
+    if local.is_file() {
+        local
+    } else {
+        "yt-dlp".into()
+    }
+}
 #[derive(Clone)]
 pub struct YtdlpAssetFactory {
     state: Arc<cache::State>,
@@ -140,28 +155,49 @@ impl YtdlpAssetFactory {
             }
         };
         std::fs::create_dir_all(&self.state.root).map_err(|e| e.to_string())?;
-        let file = path.join("source.mkv");
+        let file = path.join(cache::MEDIA_FILE);
         if !file.is_file() {
+            let legacy = path.join("source.mkv");
+            let legacy_lease = legacy
+                .is_file()
+                .then(|| self.state.lease(legacy.clone()))
+                .transpose()?;
             self.state.reserve()?;
             let staging = tempfile::Builder::new()
                 .prefix("download-")
                 .tempdir_in(&self.state.root)
                 .map_err(|e| e.to_string())?;
-            download::run(
-                &self.executable,
-                &self.ffmpeg,
-                &request.location,
-                height,
-                staging.path(),
-                cancel,
-                child,
-            )?;
-            if !staging.path().join("source.mkv").is_file() {
+            let migrated = if legacy_lease.is_some() {
+                match download::remux(&self.ffmpeg, &legacy, staging.path(), cancel, child) {
+                    Ok(()) => true,
+                    Err(error) if cancel.load(Ordering::Acquire) => return Err(error),
+                    Err(_) => {
+                        let _ = std::fs::remove_file(staging.path().join(cache::MEDIA_FILE));
+                        false
+                    }
+                }
+            } else {
+                false
+            };
+            if !migrated {
+                download::run(
+                    &self.executable,
+                    &self.ffmpeg,
+                    &request.location,
+                    height,
+                    staging.path(),
+                    cancel,
+                    child,
+                )?;
+            }
+            if !staging.path().join(cache::MEDIA_FILE).is_file() {
                 return Err("The URL did not produce a playable video file".into());
             }
-            let _ = std::fs::remove_file(staging.path().join("download.log"));
-            let _ = std::fs::remove_dir_all(staging.path().join("deno-cache"));
-            std::fs::rename(staging.path(), &path).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+            // Publish only the completed file. TempDir removes logs, fragments
+            // and runtime caches, including when an incomplete entry existed.
+            std::fs::rename(staging.path().join(cache::MEDIA_FILE), &file)
+                .map_err(|e| e.to_string())?;
         }
         let asset = self.state.lease(file)?;
         drop(guard);

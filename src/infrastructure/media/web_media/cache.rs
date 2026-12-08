@@ -9,6 +9,7 @@ use std::{
 };
 use vjay_application::{asset_sources::ResolvedAsset, ports::PortResult};
 pub(super) const CLIP_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
+pub(super) const MEDIA_FILE: &str = "source.mp4";
 const CACHE_LIMIT: u64 = 8 * 1024 * 1024 * 1024;
 pub(super) struct State {
     pub root: PathBuf,
@@ -65,21 +66,30 @@ impl State {
         let mut total = 0;
         for entry in fs::read_dir(&self.root).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
-            let file = entry.path().join("source.mkv");
-            if let Ok(meta) = fs::metadata(&file) {
-                total += meta.len();
-                entries.push((meta.modified().ok(), file, meta.len()));
+            let directory = entry.path();
+            let mut bytes = 0;
+            let mut modified = None;
+            for file in [MEDIA_FILE, "source.mkv"] {
+                if let Ok(meta) = fs::metadata(directory.join(file)) {
+                    bytes += meta.len();
+                    modified = modified.max(meta.modified().ok());
+                }
+            }
+            if bytes > 0 {
+                total += bytes;
+                entries.push((modified, directory, bytes));
             }
         }
         entries.sort_by_key(|e| e.0);
-        for (_, path, size) in entries {
+        for (_, directory, size) in entries {
             if total + CLIP_LIMIT <= CACHE_LIMIT {
                 break;
             }
-            if !active.contains_key(&path)
-                && let Some(parent) = path.parent()
+            if !active
+                .keys()
+                .any(|path| path.parent() == Some(directory.as_path()))
             {
-                fs::remove_dir_all(parent).map_err(|e| e.to_string())?;
+                fs::remove_dir_all(directory).map_err(|e| e.to_string())?;
                 total = total.saturating_sub(size);
             }
         }

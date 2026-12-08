@@ -19,7 +19,9 @@ fn executable() -> PathBuf {
     std::env::var_os("VJAY_TEST_YTDLP")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.venv-web/bin/yt-dlp")
+            vjay_infrastructure::web_media::default_executable(
+                &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."),
+            )
         })
 }
 #[test]
@@ -53,12 +55,28 @@ fn youtube_url_is_cached_and_rendered_through_the_gpu_video_decoder() {
         "ffmpeg".into(),
         "ffprobe".into(),
     ));
-    let runtime = WgpuRuntimeFactory::headless(
+    let runtime = WgpuRuntimeFactory::headless_with_backends(
         media,
         vjay_infrastructure::gpu::programs::builtin_programs(),
+        if cfg!(windows) {
+            wgpu::Backends::DX12
+        } else {
+            wgpu::Backends::all()
+        },
     )
     .unwrap()
     .with_asset_sources(factory.clone());
+    #[cfg(target_os = "macos")]
+    let runtime = runtime.with_gpu_video(Some(Arc::new(
+        vjay_infrastructure::media::macos::MetalMovieFactory::new(
+            "ffmpeg".into(),
+            "ffprobe".into(),
+        ),
+    )));
+    #[cfg(windows)]
+    let runtime = runtime.with_gpu_video(Some(Arc::new(
+        vjay_infrastructure::media::windows::Dx12MovieFactory,
+    )));
     let mut s = Session::new(
         Box::new(registry()),
         &runtime,
@@ -99,6 +117,9 @@ fn youtube_url_is_cached_and_rendered_through_the_gpu_video_decoder() {
     assert!(s.media_status().unwrap_or("").contains("GPU"));
     let path = s.project().assets[0].path.clone();
     assert!(path.is_file());
+    assert_eq!(path.extension().and_then(|x| x.to_str()), Some("mp4"));
+    #[cfg(any(target_os = "macos", windows))]
+    assert_eq!(s.media_metrics().cpu_pixel_bytes, 0);
     let request = AssetRequest {
         provider: "web-video",
         selection_parameter: None,
