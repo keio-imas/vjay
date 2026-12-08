@@ -132,6 +132,7 @@ pub struct ScalarKernel {
 
 pub struct TextContext<'a> {
     pub node: NodeId,
+    pub parameters: &'a [f32],
     pub inputs: &'a [Option<std::sync::Arc<str>>],
     pub host: &'a dyn SignalInputs,
 }

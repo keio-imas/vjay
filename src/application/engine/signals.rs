@@ -119,7 +119,6 @@ impl SignalEngine {
                 self.input.apply(event);
             }
         }
-        self.text.tick(&self.input);
         self.files.tick(&self.input);
         for step in &self.steps {
             for (index, value) in step.parameters.iter().enumerate() {
@@ -146,6 +145,7 @@ impl SignalEngine {
                 self.values[index] = if value.is_finite() { value } else { 0.0 };
             }
         }
+        self.text.tick(&self.input, &self.values);
     }
     pub fn file_input_slot(&self, node: NodeId, p: usize) -> Option<usize> {
         self.files.input(node, p)

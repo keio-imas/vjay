@@ -15,6 +15,7 @@ struct Step {
     outputs: Vec<usize>,
     evaluate: TextEvaluate,
     state: Vec<Arc<str>>,
+    parameters: Vec<super::ValueRef>,
 }
 #[derive(Default)]
 pub(super) struct TextEngine {
@@ -24,9 +25,15 @@ pub(super) struct TextEngine {
     inputs: Vec<Option<Arc<str>>>,
     input_slots: HashMap<(NodeId, usize), usize>,
     scratch: Vec<Arc<str>>,
+    parameters: Vec<f32>,
 }
 impl TextEngine {
-    pub fn rebuild(&mut self, graph: &Graph, nodes: &dyn NodeFactory) -> PortResult<()> {
+    pub fn rebuild(
+        &mut self,
+        graph: &Graph,
+        nodes: &dyn NodeFactory,
+        parameters: &HashMap<(NodeId, usize), super::ValueRef>,
+    ) -> PortResult<()> {
         self.steps.clear();
         self.values.clear();
         self.outputs.clear();
@@ -95,18 +102,26 @@ impl TextEngine {
                 .resize(self.inputs.len().max(inputs.len()), None);
             self.scratch
                 .resize(self.scratch.len().max(outputs.len()), Arc::from(""));
+            self.parameters
+                .resize(self.parameters.len().max(d.parameters.len()), 0.0);
             self.steps.push(Step {
                 node: record.id,
                 inputs,
                 outputs,
                 evaluate: kernel.evaluate,
                 state: kernel.state,
+                parameters: (0..d.parameters.len())
+                    .map(|p| parameters[&(record.id, p)])
+                    .collect(),
             });
         }
         Ok(())
     }
-    pub fn tick(&mut self, host: &dyn SignalInputs) {
+    pub fn tick(&mut self, host: &dyn SignalInputs, scalars: &[f32]) {
         for step in &mut self.steps {
+            for (target, value) in self.parameters.iter_mut().zip(&step.parameters) {
+                *target = value.read(scalars);
+            }
             for (value, source) in self.inputs.iter_mut().zip(&step.inputs) {
                 *value = source.map(|i| self.values[i].clone());
             }
@@ -115,6 +130,7 @@ impl TextEngine {
             (step.evaluate)(
                 &TextContext {
                     node: step.node,
+                    parameters: &self.parameters[..step.parameters.len()],
                     inputs: &self.inputs[..step.inputs.len()],
                     host,
                 },

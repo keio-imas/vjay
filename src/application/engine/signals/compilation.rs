@@ -7,7 +7,6 @@ use vjay_domain::{graph::Graph, node::NodeFactory, port::SignalType};
 
 impl SignalEngine {
     pub fn rebuild(&mut self, graph: &Graph, factory: &dyn NodeFactory) -> PortResult<()> {
-        self.text.rebuild(graph, factory)?;
         self.files.rebuild(graph, factory)?;
         self.text_revision = self.text_revision.wrapping_add(1);
         let live: std::collections::HashSet<_> = graph.nodes().iter().map(|n| n.id).collect();
@@ -149,6 +148,7 @@ impl SignalEngine {
             });
         }
         self.steps.sort_by_key(|step| !step.feedback);
+        self.text.rebuild(graph, factory, &self.parameters)?;
         Ok(())
     }
 }

@@ -26,6 +26,7 @@ pub fn registry() -> NodeRegistry {
     crate::nodes::spatial3d::register(&mut registry);
     crate::nodes::lip_sync::register(&mut registry);
     crate::nodes::text_value::register(&mut registry);
+    crate::nodes::text_stream::register(&mut registry);
     crate::nodes::text_node::register(&mut registry);
     crate::nodes::web_video::register(&mut registry);
     crate::nodes::video_io_nodes::register(&mut registry);

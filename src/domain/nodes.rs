@@ -19,6 +19,7 @@ pub(crate) mod sources;
 pub(crate) mod spatial;
 pub(crate) mod spatial3d;
 pub(crate) mod text_node;
+pub(crate) mod text_stream;
 pub(crate) mod text_value;
 pub(crate) mod video_io_nodes;
 pub(crate) mod visual_nodes;

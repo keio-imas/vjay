@@ -57,10 +57,16 @@ impl NodeSettings {
             })
             && self.shader.len() <= 256 * 1024
             && self.properties.len() <= 64
-            && self
-                .properties
-                .iter()
-                .all(|(key, value)| !key.is_empty() && key.len() <= 128 && value.len() <= 4096)
+            && self.properties.iter().all(|(key, value)| {
+                !key.is_empty()
+                    && key.len() <= 128
+                    && value.len()
+                        <= if key == "content.text" {
+                            256 * 1024
+                        } else {
+                            4096
+                        }
+            })
             && self.property_labels.len() <= 64
             && self
                 .property_labels
