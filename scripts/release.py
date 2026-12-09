@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
@@ -87,6 +88,16 @@ def copy_dependency_licenses(metadata, destination):
     )
 
 
+def write_zip(source, archive):
+    # Cargo packages can retain 1970 timestamps. Clamp only ZIP metadata to
+    # its supported date range, preserving the staged files and their contents.
+    with zipfile.ZipFile(
+        archive, "w", compression=zipfile.ZIP_DEFLATED, strict_timestamps=False
+    ) as output:
+        for path in [source, *sorted(source.rglob("*"))]:
+            output.write(path, path.relative_to(source.parent).as_posix())
+
+
 def package(root, tag, target):
     version = check_version(root, tag)
     host_os, host_arch, _ = TARGETS[target]
@@ -121,7 +132,7 @@ def package(root, tag, target):
             )
         else:
             shutil.copy2(binary, staging / executable)
-            shutil.make_archive(str(archive.with_suffix("")), "zip", temporary, name)
+            write_zip(staging, archive)
     archive.with_suffix(".zip.sha256").write_text(
         f"{sha256(archive)}  {archive.name}\n", encoding="utf-8"
     )
@@ -146,6 +157,7 @@ def checksums(root, tag, directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT, help="Source checkout to package")
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check")
     check.add_argument("--tag")
@@ -156,13 +168,14 @@ def main():
     sums.add_argument("--tag", required=True)
     sums.add_argument("--directory", type=Path, required=True)
     args = parser.parse_args()
+    root = args.root.resolve()
     try:
         if args.command == "check":
-            print(check_version(ROOT, args.tag))
+            print(check_version(root, args.tag))
         elif args.command == "package":
-            print(package(ROOT, args.tag, args.target))
+            print(package(root, args.tag, args.target))
         else:
-            checksums(ROOT, args.tag, args.directory)
+            checksums(root, args.tag, args.directory)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Release validation failed: {error}\n")
 

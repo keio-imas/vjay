@@ -23,6 +23,22 @@ must pass before distribution builds start. Publication requires both builds
 and verified checksums. Existing releases are not overwritten; investigate a
 failed run before retrying it.
 
+## Retry after a packaging fix
+
+Keep existing version tags unchanged. After a packaging or workflow fix reaches
+`main`, start the current workflow with the original tag:
+
+```sh
+gh workflow run release.yml --ref main -f tag=v0.6.0
+```
+
+This builds the application from `refs/tags/v0.6.0`, using the release helper from
+the workflow commit. Both source and tooling checkouts are pinned for the run.
+The source version, tests, executable version, and asset checksums are still
+validated before publishing. Re-running the original failed run uses its original
+workflow and helper, so use the manual entry point when those files need fixing.
+An existing published release is not overwritten.
+
 ## Assets
 
 | Archive suffix | Native build | Contents |
@@ -34,6 +50,9 @@ Archives are named `vjay-vX.Y.Z-<suffix>`. Each contains the MIT license, depend
 notices, documentation, sample projects, and URL importer requirements. The release
 also includes `SHA256SUMS`. Archives retain dependency license files (including
 nested SDK notices) under `licenses/`, a dependency catalog, and `Cargo.lock`.
+Windows ZIP creation clamps out-of-range timestamps to the ZIP format's supported
+dates while retaining file contents and staged modification times. This allows dependency
+notices carrying Cargo's older archive timestamps to be packaged.
 The publishing job alone receives repository write
 permission; build jobs have read access.
 
