@@ -37,6 +37,14 @@ jobs:
           ref: ${{ github.workflow_sha }}
           path: .release-tools
           persist-credentials: false
+      - name: Verify release tag message
+        run: |
+          tag_ref="refs/tags/$RELEASE_TAG"
+          message=$(git for-each-ref --format='%(contents)' "$tag_ref")
+          if [ "$(git cat-file -t "$tag_ref")" != tag ] || [ -z "$message" ]; then
+            echo "::error::Release tags must be annotated and contain a release message."
+            exit 1
+          fi
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
@@ -137,5 +145,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release create "$RELEASE_TAG" release-assets/*.zip release-assets/SHA256SUMS \
-            --verify-tag --title "Release $RELEASE_TAG" --generate-notes --draft
+            --verify-tag --title "Release $RELEASE_TAG" --notes-from-tag --draft
           gh release edit "$RELEASE_TAG" --draft=false --latest

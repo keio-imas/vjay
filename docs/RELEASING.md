@@ -2,18 +2,20 @@
 
 Pushing a stable version tag, such as `v0.6.0`, starts
 [the Release workflow](../.github/workflows/release.yml). The GitHub Release title
-is `Release v0.6.0`. Release notes are generated from the commits and pull requests
-since the previous release. The workflow does not create tags.
+is `Release v0.6.0`. The release body uses the annotated Git tag's message,
+including its first line, through `gh release create --notes-from-tag`.
+The workflow requires a nonempty annotated tag message and does not create tags.
 
 ## Publish a version
 
 1. Update `workspace.package.version` in `Cargo.toml`, the four workspace package
    versions in `Cargo.lock`, and both version strings in `native/macos/Info.plist`.
 2. Commit and push the changes to the release branch.
-3. Create and push the corresponding tag:
+3. Write the English release message in a UTF-8 file such as
+   `docs/release-notes.txt`, then create and push the annotated tag:
 
    ```sh
-   git tag -a v0.6.0 -m "Release v0.6.0"
+   git tag -a v0.6.0 -F docs/release-notes.txt
    git push origin v0.6.0
    ```
 
