@@ -74,6 +74,8 @@ Expand Control Panel with its four-corner button. At 100% zoom, the two decks fi
    Set **Nudge %** from 0 to 20. At 4%, holding Nudge + raises 125% playback to 130%.
    Release it to return to 125%. Jog shifts the playhead while playback continues.
 4. Enable **Listen A** or **Listen B** to hear that deck in headphones. Both start off.
+   Set **A Vol** and **B Vol** independently. **Master · Listen** sets the combined
+   headphone level. Click ↺ to restore a level to its starting value.
    Adjust Rate % to remove drift, Nudge to correct phase, and Jog for small position steps.
    You do not need to know the floor track's BPM. Rate changes also change audio pitch.
 5. Crossfade moves the Program image between A at 0 and B at 1. Blackout affects Program
@@ -86,7 +88,7 @@ In MIDI Learn, select **Wheel ms/step** on one deck and turn the platter.
 Only a CC can teach this control. A separate touch Note is ignored.
 Use **2’s comp** for wheels that send 1 forward and 127 backward. Select
 Offset 64 or sign magnitude for other relative encoders. Set the wheel sensitivity
-in milliseconds per step (default 5). Repeat on the other deck with its own MIDI
+from 0.001 to 100 milliseconds per step (default 5). Repeat on the other deck with its own MIDI
 channel or CC number. Map Nudge buttons as gates so release restores the base rate.
 Map playback as a momentary button and BPM Sync as a toggle.
 
@@ -124,6 +126,11 @@ is independent of the pads.
 | Grayscale | Horizontal bands | Zoom on DJ beats | Gate on DJ beats |
 
 The 16 Button gates feed **PROGRAM / FX**. Hold multiple pads to combine effects.
+Shift-click a pad to keep it on and Shift-click again to release it.
+**FX · Beat** sets the duration of one Pulse or Strobe cycle as a fraction of a DJ beat.
+At 1/1 the cycle repeats once per beat. At 1/4 it repeats four times per beat.
+**FX · Dry / Wet** blends the original picture with the combined effects.
+Click ↺ on either control to restore 1/1 or fully wet.
 **Transition** sets the crossfader style. Choose Mix, dip to black or white, three wipe
 directions, Iris, Dissolve or Blinds. Both endpoints always show the corresponding deck.
 

@@ -91,6 +91,18 @@ fn anime_club_starts_with_empty_decks_and_keeps_transport_and_headphones_indepen
     audio.update(&signals, &MediaTimeline::default());
     assert!((audio.routes.iter().find(|r| r.node == a).unwrap().gain - 0.7).abs() < 1e-6);
     assert_eq!(audio.routes.iter().find(|r| r.node == b).unwrap().gain, 0.0);
+    s.set_parameter(find("A / LISTEN LEVEL"), 0, 0.25).unwrap();
+    s.set_parameter(find("B / LISTEN LEVEL"), 0, 0.5).unwrap();
+    s.set_parameter(find("HEADPHONES ONLY"), 0, 0.8).unwrap();
+    s.set_parameter(headphones, 1, 1.).unwrap();
+    signals.rebuild(&s.project().graph, &nodes).unwrap();
+    signals.tick(0.);
+    let mut audio = AudioPlan::compile(&s.project().graph, &signals).unwrap();
+    audio.update(&signals, &MediaTimeline::default());
+    for (node, gain) in [(a, 0.2), (b, 0.4)] {
+        assert!((audio.routes.iter().find(|r| r.node == node).unwrap().gain - gain).abs() < 1e-6);
+    }
+    s.set_parameter(headphones, 1, 0.).unwrap();
     s.set_parameter(find("CROSSFADE A / B"), 0, 1.0).unwrap();
     s.set_parameter(find("MASTER / BLACKOUT"), 0, 1.0).unwrap();
     assert_eq!(
@@ -240,6 +252,31 @@ fn youtube_deck_has_independent_taps_and_accepts_sync_align_and_relative_cc() {
     }
     s.render_at(0.).unwrap();
     assert!((s.media_state(a).unwrap().seconds - 1.705).abs() < 1e-5);
+    let mut control = s
+        .project()
+        .controls
+        .iter()
+        .find(|c| c.id == id)
+        .unwrap()
+        .clone();
+    assert_eq!(s.control_range(&control), [0.001, 100.]);
+    control.range = Some([0., 100.]);
+    assert_eq!(
+        s.configure_control(control.clone()).unwrap_err(),
+        "ms per step accepts values from 0.001 to 100"
+    );
+    control.range = Some([0.01, 100.]);
+    s.configure_control(control.clone()).unwrap();
+    s.set_parameter(wheel, 0, 0.01).unwrap();
+    let before = s.media_state(a).unwrap().seconds;
+    s.input_event(cc(0, 1));
+    s.render_at(0.).unwrap();
+    assert!((s.media_state(a).unwrap().seconds - before - 0.00001).abs() < 1e-7);
+    control.midi[0].as_mut().unwrap().sensitivity = 25;
+    s.configure_control(control).unwrap();
+    s.input_event(cc(0, 127));
+    s.render_at(0.).unwrap();
+    assert!((s.media_state(a).unwrap().seconds - before - 0.0000075).abs() < 1e-7);
     assert_eq!(s.media_state(file).unwrap().seconds, 0.);
     s.set_parameter(select, 0, 0.).unwrap();
     s.render_at(0.).unwrap();

@@ -101,6 +101,19 @@ fn two_deck_sample_loads_files_formats_seek_time_and_crossfades_gpu_video() {
     load_folder(&mut session, find("A / FILES"), &directory.path().join("a"));
     let red = session.capture().unwrap().rgba;
     assert!(red[0] > 230 && red[2] < 15, "A must play while B is empty");
+    let fx = find("PROGRAM / FX");
+    let invert = find("FX / Invert");
+    session.set_parameter(invert, 0, 1.).unwrap();
+    for (wet, expected) in [(0., 255.), (0.5, 127.), (1., 0.)] {
+        session.set_parameter(fx, 18, wet).unwrap();
+        settle(&mut session);
+        let pixel = session.capture().unwrap().rgba[0];
+        assert!(
+            (f32::from(pixel) - expected).abs() < 16.,
+            "wet {wet}: {pixel}"
+        );
+    }
+    session.set_parameter(invert, 0, 0.).unwrap();
     let files = find("A / FILES");
     assert_eq!(session.asset_source_items(files).len(), 2);
     session.set_parameter(files, 0, 1.0).unwrap();
