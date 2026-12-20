@@ -11,6 +11,7 @@ impl Editor {
         self.configuration = None;
         self.font_picker = None;
         self.palette = None;
+        self.control_pan = Default::default();
         self.pan = Position { x: 0.0, y: 0.0 };
         self.zoom = self.session().project().workspace.patch_zoom;
         cx.notify();

@@ -122,3 +122,84 @@ fn control_inspector_only_shows_current_binding_and_searches_targets_on_demand(
         );
     });
 }
+
+#[gpui::test]
+fn control_canvas_zoom_keeps_cursor_fixed_and_scales_drags(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1440.0), px(940.0)));
+    let anchor = center(cx, "move-0");
+    let before = cx.debug_bounds("move-0").unwrap();
+    let patch = layout(&view, cx).patch_zoom;
+    for (factor, platform, expected) in [(2.0f32, true, 2.0f32), (0.25, false, 0.5)] {
+        cx.simulate_event(ScrollEvent {
+            position: anchor,
+            delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(factor.ln() / 0.002))),
+            modifiers: Modifiers {
+                platform,
+                control: !platform,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let after = center(cx, "move-0");
+        assert!((layout(&view, cx).control_zoom - expected).abs() < 0.001);
+        assert_eq!(layout(&view, cx).patch_zoom, patch);
+        assert!(
+            f32::from(after.x - anchor.x).abs() < 3.0 && f32::from(after.y - anchor.y).abs() < 3.0,
+            "{after:?} {anchor:?}"
+        );
+        assert!(
+            f32::from(cx.debug_bounds("move-0").unwrap().size.width - before.size.width * expected)
+                .abs()
+                < 4.0
+        );
+    }
+    let pos = |cx: &VisualTestContext| {
+        cx.read(|cx| view.read(cx).session().project().controls[0].position)
+    };
+    let initial = pos(cx);
+    drag(cx, anchor, anchor + point(px(15.0), px(10.0)));
+    let moved = pos(cx);
+    assert!((moved.x - initial.x - 30.0).abs() < 0.1 && (moved.y - initial.y - 20.0).abs() < 0.1);
+    let reset = center(cx, "controls-reset");
+    cx.simulate_click(reset, Modifiers::none());
+    assert_eq!(layout(&view, cx).control_zoom, 1.0);
+}
+
+#[gpui::test]
+fn control_canvas_edits_each_deck_url_directly(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1800.0), px(1060.0)));
+    view.update(cx, |e, cx| {
+        let doc = serde_json::from_str(include_str!("../../../../../sample/anime-club.vjay.json"))
+            .unwrap();
+        e.session_mut().restore(doc).unwrap();
+        e.selection.clear();
+        cx.notify();
+    });
+    for (id, url) in [
+        ("property-38", "https://www.youtube.com/watch?v=NgkXmW7qiCE"),
+        ("property-39", "https://youtu.be/abcdefghijk"),
+    ] {
+        let input = center(cx, id);
+        cx.simulate_click(input, Modifiers::none());
+        cx.run_until_parked();
+        assert!(cx.read(|cx| view.read(cx).configuration.is_some()));
+        cx.simulate_input(url);
+        let apply = center(cx, "apply-configuration");
+        cx.simulate_click(apply, Modifiers::none());
+        cx.run_until_parked();
+        assert!(cx.read(|cx| view.read(cx).configuration.is_none()));
+    }
+    cx.read(|cx| {
+        let graph = &view.read(cx).session().project().graph;
+        assert_eq!(
+            graph.node(NodeId(102)).unwrap().settings.properties["url"],
+            "https://www.youtube.com/watch?v=NgkXmW7qiCE"
+        );
+        assert_eq!(
+            graph.node(NodeId(152)).unwrap().settings.properties["url"],
+            "https://youtu.be/abcdefghijk"
+        );
+    });
+}

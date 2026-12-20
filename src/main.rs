@@ -113,6 +113,7 @@ fn run() -> PortResult<()> {
     let service_factories: Arc<Vec<Box<dyn vjay_infrastructure::services::ServiceFactory>>> =
         Arc::new(vec![
             Box::new(vjay_infrastructure::services::link::LinkFactory),
+            Box::new(vjay_infrastructure::services::pro_dj_link::ProDjLinkFactory::default()),
             Box::new(vjay_infrastructure::services::rekordbox::RekordboxFactory {
                 paths: vjay_infrastructure::services::rekordbox::RekordboxPaths::discover(),
             }),
@@ -325,6 +326,7 @@ fn run() -> PortResult<()> {
             Box::new({
                 let mut nodes = builtin_registry();
                 nodes.register(vjay_infrastructure::services::nodes::AbletonLinkNode)?;
+                nodes.register(vjay_infrastructure::services::nodes::ProDjLinkNode)?;
                 nodes.register(vjay_infrastructure::services::nodes::RekordboxHistoryNode)?;
                 nodes
             }),

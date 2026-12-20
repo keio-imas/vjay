@@ -69,7 +69,7 @@ fn schema(d: &'static NodeDescriptor, filter: bool) -> NodeSchema {
             path_picker: false,
             font_picker: false,
             source_picker: None,
-            choices: &["all", "video", "image"],
+            choices: &["all", "video", "image", "media"],
         });
     }
     s

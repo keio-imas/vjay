@@ -10,7 +10,7 @@ use std::{
 };
 use vjay_application::{
     asset_sources::{AssetItem, AssetJob, AssetSourceFactory, ResolvedAsset},
-    media::FrameDelivery,
+    media::{FrameDelivery, is_still_path},
     ports::PortResult,
 };
 use vjay_domain::execution::AssetRequest;
@@ -138,10 +138,8 @@ fn video(path: &Path) -> bool {
 fn supported(path: &Path, filter: &str) -> bool {
     match filter {
         "video" => video(path),
-        "image" => path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff"]
-                .contains(&e.to_ascii_lowercase().as_str())
-        }),
+        "image" => is_still_path(path),
+        "media" => video(path) || is_still_path(path),
         _ => true,
     }
 }
@@ -197,7 +195,7 @@ fn read_collection(path: &Path, filter: &str) -> PortResult<Catalog> {
         }
     }
     if paths.is_empty() {
-        return Err("Collection contains no supported videos".into());
+        return Err("Collection contains no matching files".into());
     }
     Ok(paths
         .into_iter()

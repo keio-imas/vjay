@@ -130,6 +130,7 @@ impl Session {
             return value;
         }
         match control.target {
+            ControlTarget::Property(_) => 0.0,
             ControlTarget::Parameter => self
                 .signals
                 .value(control.node, control.parameter)

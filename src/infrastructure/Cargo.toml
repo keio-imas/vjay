@@ -25,6 +25,7 @@ midir.workspace = true
 rosc.workspace = true
 rtrb.workspace = true
 rusty_link = "0.4.9"
+prodjlink-rs = "0.2.0"
 rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher-vendored-openssl"] }
 blowfish = "0.9.1"
 base64 = "0.22.1"

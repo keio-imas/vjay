@@ -7,6 +7,7 @@ use vjay_application::{
 use vjay_domain::graph::NodeId;
 pub mod link;
 pub mod nodes;
+pub mod pro_dj_link;
 pub mod rekordbox;
 
 pub trait NodeService {

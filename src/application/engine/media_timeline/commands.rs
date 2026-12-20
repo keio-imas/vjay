@@ -14,6 +14,13 @@ impl Source {
         }
     }
     pub(super) fn state(&self) -> MediaState {
+        if self.still {
+            return MediaState {
+                ready: self.ready,
+                speed: 0.0,
+                ..Default::default()
+            };
+        }
         let (start, end) = self.window.bounds(self.duration);
         let (seconds, ended) = if self.duration > 0.0 {
             self.window

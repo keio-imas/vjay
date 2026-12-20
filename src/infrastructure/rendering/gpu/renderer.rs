@@ -155,7 +155,7 @@ impl RenderBackend for WgpuRenderer {
         self.video.as_ref().and_then(|v| v.duration(node))
     }
     fn media_ready(&self, node: vjay_domain::graph::NodeId) -> bool {
-        self.video.as_ref().is_none_or(|v| v.ready(node))
+        self.images.ready(node) && self.video.as_ref().is_none_or(|v| v.ready(node))
     }
     fn media_status(&self) -> Option<&str> {
         self.video.as_ref().and_then(|v| v.status())

@@ -85,6 +85,7 @@ impl Editor {
         self.selection.clear();
         self.binding_picker = None;
         self.zoom = self.session().project().workspace.patch_zoom;
+        self.control_pan = Default::default();
         self.pan = Position { x: 0.0, y: 0.0 };
         self.finish_gesture();
         self.selected_control = None;

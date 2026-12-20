@@ -3,6 +3,36 @@ use vjay_application::project::{ControlBinding, ControlTarget, WidgetKind};
 
 impl Editor {
     pub(super) fn widget(&self, c: &ControlBinding, cx: &Context<Self>) -> gpui::AnyElement {
+        let z = self.session().project().workspace.control_zoom;
+        if let ControlTarget::Property(key) = &c.target {
+            let node = c.node;
+            let control = c.id;
+            let key = key.clone();
+            let value = self
+                .session()
+                .project()
+                .graph
+                .node(node)
+                .ok()
+                .and_then(|n| n.settings.properties.get(&key))
+                .filter(|v| !v.is_empty())
+                .cloned()
+                .unwrap_or_else(|| "Click to enter…".into());
+            return button(SharedString::from(format!("property-{control}")), value)
+                .debug_selector(move || format!("property-{control}"))
+                .bg(rgb(BACKGROUND))
+                .text_xs()
+                .truncate()
+                .w_full()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_configuration(
+                        configuration::Target::Property(node, key.clone()),
+                        window,
+                        cx,
+                    );
+                }))
+                .into_any_element();
+        }
         let value = self.session().control_value(c);
         let range = self.session().control_range(c);
         let ratio = ((value - range[0]) / (range[1] - range[0])).clamp(0.0, 1.0);
@@ -25,7 +55,7 @@ impl Editor {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(self.collection_list(node, parameter, cx))
+                .child(self.collection_list(node, parameter, z, cx))
                 .child(
                     button(
                         SharedString::from(format!("control-files-dir-{control_id}")),
@@ -46,7 +76,7 @@ impl Editor {
                     div()
                         .id(id)
                         .debug_selector(move || format!("widget-{control_id}"))
-                        .h(px(16.0))
+                        .h(px(16.0 * z))
                         .w_full()
                         .relative()
                         .child(
@@ -54,8 +84,8 @@ impl Editor {
                                 .absolute()
                                 .left_0()
                                 .right_0()
-                                .top(px(5.0))
-                                .h(px(6.0))
+                                .top(px(5.0 * z))
+                                .h(px(6.0 * z))
                                 .bg(rgb(BACKGROUND))
                                 .child(div().h_full().w(relative(ratio)).bg(rgb(if editable {
                                     ACCENT
@@ -188,7 +218,7 @@ impl Editor {
                 .cursor_ns_resize()
                 .child(
                     div()
-                        .size(px(48.0))
+                        .size(px(48.0 * z))
                         .rounded_full()
                         .bg(rgb(BACKGROUND))
                         .border_1()
@@ -199,11 +229,14 @@ impl Editor {
                                 move |bounds, _, window, _| {
                                     let angle = (ratio * 270.0 - 225.0).to_radians();
                                     let center = bounds.center();
-                                    let mut line = PathBuilder::stroke(px(3.0));
+                                    let mut line = PathBuilder::stroke(px(3.0 * z));
                                     line.move_to(center);
                                     line.line_to(
                                         center
-                                            + point(px(angle.cos() * 18.0), px(angle.sin() * 18.0)),
+                                            + point(
+                                                px(angle.cos() * 18.0 * z),
+                                                px(angle.sin() * 18.0 * z),
+                                            ),
                                     );
                                     if let Ok(path) = line.build() {
                                         window.paint_path(path, rgb(ACCENT));

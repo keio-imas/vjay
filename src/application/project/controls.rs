@@ -22,11 +22,12 @@ pub struct ControlBinding {
     pub display: crate::value_display::ControlDisplay,
 }
 pub use vjay_domain::capabilities::WidgetKind;
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ControlTarget {
     #[default]
     Parameter,
     Output,
+    Property(String),
 }
 impl Default for ControlBinding {
     fn default() -> Self {
@@ -54,7 +55,21 @@ pub fn valid_control(
         return false;
     };
     let descriptor = definition.schema(&node.settings);
-    let valid = match control.target {
+    let valid = match &control.target {
+        ControlTarget::Property(key) => {
+            control.widget == WidgetKind::Label
+                && control.parameter == 0
+                && control.range.is_none()
+                && control.display.is_default()
+                && node.settings.properties.contains_key(key)
+                && descriptor.properties.iter().any(|p| {
+                    p.key == *key
+                        && !p.path_picker
+                        && !p.font_picker
+                        && p.source_picker.is_none()
+                        && p.choices.is_empty()
+                })
+        }
         ControlTarget::Parameter => control.parameter < descriptor.parameters.len(),
         ControlTarget::Output => descriptor.outputs.get(control.parameter).is_some_and(|p| {
             p.signal == vjay_domain::port::SignalType::Scalar

@@ -70,6 +70,11 @@ fn samples_restore_compile_and_expose_editable_controls_without_external_assets(
             assert!(definition.service().is_none());
         }
         for control in &project.controls {
+            if let vjay_application::project::ControlTarget::Property(key) = &control.target {
+                let node = project.graph.node(control.node).unwrap();
+                assert!(node.settings.properties.contains_key(key));
+                continue;
+            }
             if control.target == vjay_application::project::ControlTarget::Output {
                 continue;
             }

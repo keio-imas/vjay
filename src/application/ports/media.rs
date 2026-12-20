@@ -9,6 +9,17 @@ pub struct MediaAsset {
     pub path: PathBuf,
 }
 
+/// Shared by collection filters and the execution plan, including restored projects.
+pub fn is_still_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| {
+            ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff"]
+                .iter()
+                .any(|e| ext.eq_ignore_ascii_case(e))
+        })
+}
+
 pub struct VideoFrame {
     pub rgba: Vec<u8>,
     pub seconds: f64,

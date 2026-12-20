@@ -131,8 +131,11 @@ pitch-preserving time stretch, and automatic audio matching are not implemented.
 ## Files and selectable sources
 
 Files selects a file, folder, or UTF-8 M3U/M3U8 playlist and outputs File, Index, Count,
-and File name. Filter accepts all / video / image. Connect File to Loadable Video or
-Loadable Image. A File output may drive multiple consumers.
+and File name. Choose **media** to list videos and still images together, **video**
+or **image** to restrict the list, or **all** to include arbitrary files.
+Connect File to Loadable Video for a mixed collection. Still images remain on screen
+until the selection changes and produce no audio. Loadable Image accepts images only.
+A File output may drive multiple consumers.
 
 Place a selection list on Control Panel through Add → Files or a source's **Pin Files**.
 Lists have a scrollable viewport and resizable control cards. Loadable Video/Image can
@@ -199,6 +202,52 @@ instead holds the attack while pressed. Zero attack/release makes that direction
   follow the session. Start/Stop sync is optional; Transport -1 follows, 0 stops, 1 requests
   playback. Link time continues while the local media timeline is paused.
 
+## PRO DJ LINK
+
+Connect the computer to the same wired network as the CDJs or DJM. Allow inbound
+UDP 50001 on that network. Add **External → PRO DJ LINK** and leave **Enabled** on.
+With **Metadata** off (the default), the receiver only listens for
+[beat broadcasts](https://djl-analysis.deepsymmetry.org/djl-analysis/beats.html).
+
+- **Source** selects Player 1–6 or Mixer. Auto prefers the mixer, otherwise it stays
+  on one active player until its beats time out. Auto cannot identify the tempo master
+  or the on-air player from beat packets alone. For a specific track's downbeat,
+  select its player and use a track with an accurate beat grid.
+- **BPM** includes pitch adjustment. **Frequency Hz** gives beats per second.
+  **Phase** ramps from 0 to 1 over a beat. **Bar phase** does the same over four beats.
+  Both interpolate between packets using the local monotonic clock.
+- **Pulse** fires for one frame on a fresh beat. **Downbeat** fires on beat 1.
+  **Beat in bar** reports 1–4. Try Pulse → Attack / Release → Multiply → effect amount.
+- **Receiving** goes high while beats arrive. **Device** reports 1–6 or 33 for
+  the mixer. **Pitch %** is relative to normal speed. Connect **Status** to a Label
+  for the source name, waiting state or socket error. If another app owns UDP 50001,
+  release the port. VJAY retries automatically.
+- The mixer can continue ticking without a playing deck. Receiving indicates a live
+  clock. When packets stop, timing outputs clear after about 2.5 beats (0.75–5 s).
+  This input provides no absolute playback position.
+
+### Track titles
+
+1. Enable **Metadata** on the PRO DJ LINK node. This joins the DJ network as a
+   virtual player. Leave it off for passive operation. Existing projects default
+   to off, and saving the switch on enables participation when the patch reopens.
+2. Select **Player 1–6** for the track loaded on a specific player, even when paused.
+   **Mixer** follows the tempo master. **Auto** follows the beat source when it is
+   a player, otherwise the tempo master. This may differ from the audible channel.
+3. Connect **Title** to the **Text** input of a Text node. Use another Text node
+   for **Artist**. **Track player** identifies the metadata source, **Title ready**
+   is 1 when a title is available, and **Metadata status** reports lookup progress.
+   Pending titles clear on track changes.
+
+The shared [prodjlink-rs client](https://docs.rs/prodjlink-rs/0.2.0/prodjlink_rs/)
+announces itself as REACT, selects a device number and sends status messages.
+Check for a free player number before enabling it. The client uses the default
+IPv4 route and assumes a /24 subnet. On a multi-interface computer this can
+select Wi-Fi instead of DJ Ethernet. Allow UDP 50000–50002, TCP 12523 and
+the database port advertised by the player on the DJ LAN. Some players or
+media cannot serve [track metadata](https://djl-analysis.deepsymmetry.org/djl-analysis/track_metadata.html)
+to a virtual player. Beat reception can still work in that case.
+
 ## rekordbox History
 
 The adapter follows the [integration reference](https://nowplayingapp.com/help/reference/integrations/rekordbox/)
@@ -255,7 +304,7 @@ presentation is not implemented. Setup and environment paths are in [BUILD](BUIL
 | Input | Keyboard, MIDI in, OSC in |
 | Audio | Audio gain, Audio mix, Audio Out, Cue/Headphones |
 | Video I/O | NDI IN/OUT, Syphon IN/OUT, Spout IN/OUT |
-| External | Ableton Link, rekordbox History |
+| External | Ableton Link, PRO DJ LINK, rekordbox History |
 
 Composite places Foreground over Background with X/Y, independent scale, rotation, and
 opacity. Chroma key creates transparency with RGB key, Tolerance, Softness, and Spill;

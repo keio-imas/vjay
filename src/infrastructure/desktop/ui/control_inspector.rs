@@ -34,7 +34,23 @@ impl Editor {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_configuration(Target::ControlLabel(id), window, cx)
                 })),
-            )
+            );
+        let descriptor = self.session().schema(control.node);
+        if let ControlTarget::Property(key) = &control.target {
+            let label = descriptor
+                .properties
+                .iter()
+                .find(|p| &p.key == key)
+                .map_or(key.as_str(), |p| p.label.as_str());
+            return panel
+                .child(format!(
+                    "{} #{} · {}",
+                    descriptor.name, control.node.0, label
+                ))
+                .child(self.change_binding(id, cx))
+                .into_any_element();
+        }
+        let panel = panel
             .child(
                 button("control-range", "Edit value range…").on_click(cx.listener(
                     move |this, _, window, cx| {
@@ -73,12 +89,12 @@ impl Editor {
                     .text_color(rgb(MUTED))
                     .child("Binding · parameter or output"),
             );
-        let descriptor = self.session().schema(control.node);
         let name = match control.target {
             ControlTarget::Parameter => descriptor
                 .parameters
                 .get(control.parameter)
                 .map(|p| p.name.as_str()),
+            ControlTarget::Property(_) => None,
             ControlTarget::Output => descriptor
                 .outputs
                 .get(control.parameter)
@@ -120,13 +136,14 @@ impl Editor {
                         )
                     }),
             )
-            .child(
-                button("change-control-binding", "Change target…")
-                    .debug_selector(|| "change-control-binding".into())
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_binding_picker(id, window, cx)
-                    })),
-            )
+            .child(self.change_binding(id, cx))
             .into_any_element()
+    }
+    fn change_binding(&self, id: u64, cx: &Context<Self>) -> impl IntoElement {
+        button("change-control-binding", "Change target…")
+            .debug_selector(|| "change-control-binding".into())
+            .on_click(
+                cx.listener(move |this, _, window, cx| this.open_binding_picker(id, window, cx)),
+            )
     }
 }

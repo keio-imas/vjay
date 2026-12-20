@@ -19,6 +19,7 @@ struct Source {
     last_position: f32,
     window: crate::media::PlaybackWindow,
     bounds: [Option<ValueRef>; 3],
+    still: bool,
     ready: bool,
     pending_seek: Option<f32>,
     seek: Option<ValueRef>,
@@ -71,6 +72,7 @@ impl MediaTimeline {
                 last_position: position.value,
                 window: Default::default(),
                 bounds: [None; 3],
+                still: false,
                 ready: true,
                 pending_seek: None,
                 seek: None,
@@ -102,6 +104,32 @@ impl MediaTimeline {
         }
         Ok(())
     }
+    pub(crate) fn bind_stills(
+        &mut self,
+        assets: &[crate::media::MediaAsset],
+        signals: &SignalEngine,
+    ) {
+        let stills: std::collections::HashSet<_> = assets
+            .iter()
+            .filter(|a| crate::media::is_still_path(&a.path))
+            .map(|a| a.id)
+            .collect();
+        for source in &mut self.sources {
+            let still = stills.contains(&source.asset)
+                && signals
+                    .capabilities(source.node)
+                    .is_some_and(|c| c.file_input.is_some());
+            if still && !source.still {
+                source.ready = false;
+            }
+            source.still = still;
+        }
+    }
+    pub(crate) fn is_still(&self, node: NodeId) -> bool {
+        self.indices
+            .get(&node)
+            .is_some_and(|&i| self.sources[i].still)
+    }
     pub fn tick(&mut self, seconds: f64, signals: &SignalEngine) {
         self.tick_ready(seconds, signals, |_| true);
     }
@@ -114,6 +142,10 @@ impl MediaTimeline {
         let delta = self.last_time.map_or(0.0, |last| (seconds - last).max(0.0));
         self.last_time = Some(seconds);
         for s in &mut self.sources {
+            if s.still {
+                s.ready = ready(s.node);
+                continue;
+            }
             let position = s.position.read(&signals.values);
             let seek = s.seek.is_some_and(|v| v.read(&signals.values) > 0.5);
             let seek_now = seek && !s.last_seek || s.seek.is_some() && signals.triggered(s.node);
@@ -194,6 +226,9 @@ impl MediaTimeline {
             .get(&node)
             .ok_or("Load the clip before using transport")?;
         let s = &mut self.sources[index];
+        if s.still {
+            return Ok(());
+        }
         if matches!(action, TransportAction::SetCue) && s.ready && s.duration > 0.0 {
             s.cue = s.state().position;
             return Ok(());
@@ -219,6 +254,9 @@ impl MediaTimeline {
     }
     pub fn resolve_seeks(&mut self, duration: impl Fn(NodeId) -> Option<f64>) {
         for s in &mut self.sources {
+            if s.still {
+                continue;
+            }
             if let Some(d) = duration(s.node).filter(|v| v.is_finite() && *v > 0.0) {
                 s.duration = d;
             }
@@ -232,7 +270,7 @@ impl MediaTimeline {
     }
     pub fn apply(&self, plan: &mut RenderPlan) {
         for step in &mut plan.steps {
-            if self.indices.contains_key(&step.node) {
+            if step.playback.is_some() && self.indices.contains_key(&step.node) {
                 step.media_time = Some(self.base(step.node));
             }
         }

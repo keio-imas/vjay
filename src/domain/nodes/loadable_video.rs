@@ -89,7 +89,7 @@ impl Node for LoadableVideo {
             selection_parameter: Some(6),
             file_output: false,
             location: path.into(),
-            options: std::collections::BTreeMap::from([("filter".into(), "video".into())]),
+            options: std::collections::BTreeMap::from([("filter".into(), "media".into())]),
         })
     }
     fn image(&self, v: &[f32], s: &NodeSettings, o: usize) -> Option<ImageKernel> {

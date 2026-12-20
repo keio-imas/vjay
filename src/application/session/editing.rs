@@ -162,10 +162,54 @@ impl Session {
         }
     }
     pub fn pin_control(&mut self, node: NodeId, parameter: usize) -> PortResult<()> {
-        self.mark_modified();
         let record = self.project.graph.node(node).map_err(|e| e.to_string())?;
         if parameter >= self.schema(node).parameters.len() {
             return Err("Invalid control parameter".into());
+        }
+        let widget = if self.schema(node).capabilities.momentary_parameter == Some(parameter) {
+            WidgetKind::Button
+        } else if parameter == 0 {
+            self.descriptor(&record.type_id)
+                .capabilities
+                .widget
+                .unwrap_or_default()
+        } else {
+            WidgetKind::Slider
+        };
+        self.pin_binding(ControlBinding {
+            node,
+            parameter,
+            widget,
+            size: Point { x: 240.0, y: 100.0 },
+            ..Default::default()
+        })
+    }
+
+    pub fn pin_property(&mut self, node: NodeId, key: &str) -> PortResult<()> {
+        let schema = self.project.graph.schema(node).map_err(|e| e.to_string())?;
+        let info = schema
+            .properties
+            .iter()
+            .find(|p| p.key == key)
+            .ok_or("Unknown property")?;
+        self.pin_binding(ControlBinding {
+            node,
+            widget: WidgetKind::Label,
+            target: ControlTarget::Property(key.to_owned()),
+            label: info.label.clone(),
+            size: Point { x: 300.0, y: 76.0 },
+            ..Default::default()
+        })
+    }
+
+    fn pin_binding(&mut self, mut binding: ControlBinding) -> PortResult<()> {
+        let record = self
+            .project
+            .graph
+            .node(binding.node)
+            .map_err(|e| e.to_string())?;
+        if !crate::project::valid_control(&binding, record, self.nodes.as_ref()) {
+            return Err("Invalid control target".into());
         }
         if self.project.controls.len() >= vjay_domain::graph::MAX_NODES * 3 {
             return Err("Control limit exceeded".into());
@@ -177,29 +221,13 @@ impl Session {
                 .ok_or("Control IDs exhausted")?,
             None => 0,
         };
-        let widget = if self.schema(node).capabilities.momentary_parameter == Some(parameter) {
-            WidgetKind::Button
-        } else if parameter == 0 {
-            self.descriptor(&record.type_id)
-                .capabilities
-                .widget
-                .unwrap_or_default()
-        } else {
-            WidgetKind::Slider
+        binding.id = id;
+        binding.position = Point {
+            x: 12.0,
+            y: 12.0 + (id % 6) as f32 * 108.0,
         };
-        self.project.controls.push(ControlBinding {
-            widget,
-            id,
-            node,
-            parameter,
-            position: Point {
-                x: 12.0,
-                y: 12.0 + (id % 6) as f32 * 108.0,
-            },
-            size: Point { x: 240.0, y: 100.0 },
-            display: Default::default(),
-            ..Default::default()
-        });
+        self.mark_modified();
+        self.project.controls.push(binding);
         Ok(())
     }
     pub fn update_control_layout(&mut self, id: u64, position: Point, size: Point) {

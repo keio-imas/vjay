@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 pub struct WorkspaceLayout {
     #[serde(default = "default_zoom")]
     pub patch_zoom: f32,
+    #[serde(default = "default_zoom")]
+    pub control_zoom: f32,
     pub library_width: f32,
     pub inspector_width: f32,
     pub top_height: f32,
@@ -12,6 +14,7 @@ impl Default for WorkspaceLayout {
     fn default() -> Self {
         Self {
             patch_zoom: 1.0,
+            control_zoom: 1.0,
             library_width: 230.0,
             inspector_width: 280.0,
             top_height: 284.0,
@@ -30,6 +33,7 @@ impl WorkspaceLayout {
         ]
         .iter()
         .all(|v| v.is_finite())
+            && (0.25..=4.0).contains(&self.control_zoom)
             && (0.25..=4.0).contains(&self.patch_zoom)
             && (120.0..=600.0).contains(&self.library_width)
             && (220.0..=650.0).contains(&self.inspector_width)

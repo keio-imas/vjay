@@ -22,6 +22,7 @@ impl Editor {
             cx.notify();
             return;
         }
+        let zoom = self.session().project().workspace.control_zoom;
         match self.drag {
             Some(Drag::MediaNudge(_)) => {}
             Some(Drag::MediaSeek(node, left, width)) => {
@@ -39,10 +40,13 @@ impl Editor {
                 self.drag = Some(Drag::MediaJog(node, pointer));
             }
             Some(Drag::Nodes) => self.move_selected_nodes(pointer),
+            Some(Drag::ControlPan(start, mouse)) => {
+                self.control_pan = start + (event.position - mouse);
+            }
             Some(Drag::Pan(start, mouse)) => {
                 self.pan = Position {
-                    x: start.x + pointer.x - mouse.x,
-                    y: start.y + pointer.y - mouse.y,
+                    x: start.x + (pointer.x - mouse.x) / zoom,
+                    y: start.y + (pointer.y - mouse.y) / zoom,
                 };
             }
             Some(Drag::Control(id, start, mouse)) => {
@@ -57,8 +61,8 @@ impl Editor {
                     self.session_mut().update_control_layout(
                         id,
                         Position {
-                            x: (start.x + pointer.x - mouse.x).max(0.0),
-                            y: (start.y + pointer.y - mouse.y).max(0.0),
+                            x: (start.x + (pointer.x - mouse.x) / zoom).max(0.0),
+                            y: (start.y + (pointer.y - mouse.y) / zoom).max(0.0),
                         },
                         size,
                     );

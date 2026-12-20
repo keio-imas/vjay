@@ -122,6 +122,7 @@ impl Editor {
             category_menu: false,
             selected_control: None,
             control_menu: false,
+            control_pan: Default::default(),
             insert_menu: None,
             patch_menu: None,
             configuration: None,

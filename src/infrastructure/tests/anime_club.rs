@@ -57,6 +57,9 @@ fn two_deck_sample_loads_files_formats_seek_time_and_crossfades_gpu_video() {
         std::fs::create_dir(directory.path().join(name)).unwrap();
         clip(&directory.path().join(name).join("clip.mp4"), color);
     }
+    image::RgbImage::from_pixel(160, 90, image::Rgb([0, 255, 0]))
+        .save(directory.path().join("a/still.png"))
+        .unwrap();
     let doc: ProjectDocument =
         serde_json::from_str(include_str!("../../../sample/anime-club.vjay.json")).unwrap();
     let find = |label: &str| {
@@ -76,6 +79,7 @@ fn two_deck_sample_loads_files_formats_seek_time_and_crossfades_gpu_video() {
         vjay_infrastructure::gpu::programs::builtin_programs(),
     )
     .unwrap()
+    .with_images(Arc::new(vjay_infrastructure::images::RasterImageLoader))
     .with_asset_sources(Arc::new(FileCollectionFactory::default()))
     .with_gpu_video(Some(Arc::new(
         vjay_infrastructure::media::macos::MetalMovieFactory::new(
@@ -97,6 +101,21 @@ fn two_deck_sample_loads_files_formats_seek_time_and_crossfades_gpu_video() {
     load_folder(&mut session, find("A / FILES"), &directory.path().join("a"));
     let red = session.capture().unwrap().rgba;
     assert!(red[0] > 230 && red[2] < 15, "A must play while B is empty");
+    let files = find("A / FILES");
+    assert_eq!(session.asset_source_items(files).len(), 2);
+    session.set_parameter(files, 0, 1.0).unwrap();
+    settle(&mut session);
+    let green = session.capture().unwrap().rgba;
+    assert!(
+        green[1] > 230 && green[0] < 15 && green[2] < 15,
+        "Still must replace placeholder"
+    );
+    let state = session.media_state(a).unwrap();
+    assert!(state.ready && !state.playing && state.duration == 0.0);
+    session.set_parameter(files, 0, 0.0).unwrap();
+    settle(&mut session);
+    let red = session.capture().unwrap().rgba;
+    assert!(red[0] > 230 && red[1] < 15);
     load_folder(&mut session, find("B / FILES"), &directory.path().join("b"));
     for (label, position) in [("A / SEEK + TIMECODE", 0.25), ("B / SEEK + TIMECODE", 0.75)] {
         session.set_parameter(find(label), 0, position).unwrap();

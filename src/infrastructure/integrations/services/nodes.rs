@@ -6,6 +6,68 @@ use vjay_domain::{
     settings::NodeSettings,
 };
 
+pub struct ProDjLinkNode;
+
+impl Node for ProDjLinkNode {
+    fn descriptor(&self) -> &'static NodeDescriptor {
+        static DESCRIPTOR: NodeDescriptor = NodeDescriptor {
+            type_id: "ProDjLink",
+            name: "PRO DJ LINK",
+            category: "External",
+            inputs: &[],
+            outputs: &[
+                Port::scalar("BPM"),
+                Port::scalar("Frequency Hz"),
+                Port::scalar("Phase"),
+                Port::scalar("Pulse"),
+                Port::scalar("Beat in bar"),
+                Port::scalar("Bar phase"),
+                Port::scalar("Downbeat"),
+                Port::scalar("Device"),
+                Port::scalar("Pitch %"),
+                Port::scalar("Receiving"),
+                Port::text("Status"),
+                Port::text("Title"),
+                Port::text("Artist"),
+                Port::text("Metadata status"),
+                Port::scalar("Track player"),
+                Port::scalar("Title ready"),
+            ],
+            parameters: &[
+                P::new("Enabled", 0.0, 1.0, 1.0).choices(vjay_domain::choices::SWITCH),
+                P::new("Source", 0.0, 7.0, 0.0).choices(&[
+                    "Auto", "Player 1", "Player 2", "Player 3", "Player 4", "Player 5", "Player 6",
+                    "Mixer",
+                ]),
+                P::new("Metadata", 0.0, 1.0, 0.0).choices(vjay_domain::choices::SWITCH),
+            ],
+            capabilities: Capabilities::NONE,
+        };
+        &DESCRIPTOR
+    }
+    fn migrate_parameters(&self, values: &mut Vec<f32>) {
+        if values.len() == 2 {
+            values.push(0.0);
+        }
+    }
+    fn service(&self) -> Option<&'static str> {
+        Some(super::pro_dj_link::SERVICE)
+    }
+    fn scalar(&self) -> Option<ScalarKernel> {
+        Some(ScalarKernel {
+            evaluate: copy,
+            state: vec![],
+            tap: None,
+        })
+    }
+    fn text(&self, _: &NodeSettings) -> Option<TextKernel> {
+        Some(TextKernel {
+            evaluate: metadata,
+            state: vec![],
+        })
+    }
+}
+
 pub struct AbletonLinkNode;
 pub struct RekordboxHistoryNode;
 static LINK: NodeDescriptor = NodeDescriptor {

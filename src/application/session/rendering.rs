@@ -202,6 +202,8 @@ impl Session {
             .rebuild(&self.execution.graph, &self.signals)?;
         self.timeline
             .rebuild(&self.execution.graph, &self.signals)?;
+        self.timeline
+            .bind_stills(&self.execution.assets, &self.signals);
         self.services.rebuild(
             &self.execution.graph,
             self.nodes.as_ref(),
@@ -210,7 +212,8 @@ impl Session {
         )?;
         self.audio_plan =
             match crate::audio::AudioPlan::compile(&self.execution.graph, &self.signals) {
-                Ok(plan) => {
+                Ok(mut plan) => {
+                    plan.routes.retain(|r| !self.timeline.is_still(r.node));
                     self.audio_error = self.audio.prepare(&plan, &self.execution.assets).err();
                     plan
                 }
@@ -223,6 +226,14 @@ impl Session {
             };
         let mut candidate =
             compile_with_previews(&self.execution.graph, root.output, self.nodes.as_ref())?;
+        // Keep the texture port and its connections, but use the static image worker.
+        for step in &mut candidate.steps {
+            if self.timeline.is_still(step.node) {
+                step.still_image = true;
+                step.operation.media = None;
+                step.playback = None;
+            }
+        }
         for (node, (source, port)) in &self.execution.previews {
             if let Some(step) = candidate
                 .steps

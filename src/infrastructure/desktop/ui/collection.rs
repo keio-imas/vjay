@@ -45,6 +45,7 @@ impl Editor {
         &self,
         id: NodeId,
         parameter: usize,
+        zoom: f32,
         cx: &Context<Self>,
     ) -> gpui::AnyElement {
         let count = self.session().asset_source_items(id).len();
@@ -83,7 +84,7 @@ impl Editor {
                                     div()
                                         .id(index)
                                         .debug_selector(move || format!("collection-clip-{index}"))
-                                        .h(px(28.0))
+                                        .h(px(28.0 * zoom))
                                         .px_2()
                                         .flex()
                                         .items_center()
@@ -109,7 +110,7 @@ impl Editor {
                                 .collect::<Vec<_>>()
                         }),
                     )
-                    .h(px(168.0))
+                    .h(px(168.0 * zoom))
                     .on_scroll(|_, _, cx| cx.stop_propagation()),
                 )
             })

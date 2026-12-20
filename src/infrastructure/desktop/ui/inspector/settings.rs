@@ -76,15 +76,16 @@ impl Editor {
                 });
         }
         if let Some(parameter) = capabilities.asset_selection_parameter {
-            panel = panel.child(self.collection_list(id, parameter, cx)).child(
-                button("pin-files", "Pin Files to Control Panel").on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        let r = this.session_mut().pin_files(id);
-                        this.apply(r);
-                        cx.notify();
-                    },
-                )),
-            );
+            panel =
+                panel
+                    .child(self.collection_list(id, parameter, 1.0, cx))
+                    .child(button("pin-files", "Pin Files to Control Panel").on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            let r = this.session_mut().pin_files(id);
+                            this.apply(r);
+                            cx.notify();
+                        }),
+                    ));
         }
         if capabilities.rate.is_some() || capabilities.tempo_sync.is_some() {
             panel = panel.child(self.rate_controller_panel(id, cx));
@@ -262,17 +263,48 @@ impl Editor {
                 .unwrap_or(key);
             let text = format!("{label}: {value}");
             let key = key.clone();
+            let pin_key = key.clone();
             panel = panel.child(
-                button(SharedString::from(format!("node-property-{key}")), text)
-                    .truncate()
-                    .debug_selector({
-                        let key = key.clone();
-                        move || format!("node-property-{key}")
-                    })
-                    .text_xs()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_configuration(Target::Property(id, key.clone()), window, cx)
-                    })),
+                div()
+                    .flex()
+                    .items_center()
+                    .child(
+                        button(SharedString::from(format!("node-property-{key}")), text)
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .debug_selector({
+                                let key = key.clone();
+                                move || format!("node-property-{key}")
+                            })
+                            .text_xs()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.open_configuration(
+                                    Target::Property(id, key.clone()),
+                                    window,
+                                    cx,
+                                )
+                            })),
+                    )
+                    .when(
+                        descriptor.properties.iter().any(|p| p.key == pin_key),
+                        |row| {
+                            row.child(
+                                button(
+                                    SharedString::from(format!("pin-property-{pin_key}")),
+                                    "Pin",
+                                )
+                                .text_xs()
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        let result = this.session_mut().pin_property(id, &pin_key);
+                                        this.apply(result);
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                        },
+                    ),
             );
         }
         panel.into_any_element()

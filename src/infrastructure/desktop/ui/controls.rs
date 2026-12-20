@@ -2,6 +2,7 @@ use super::*;
 use vjay_application::project::{ControlBinding, WidgetKind};
 
 mod parameter;
+mod zoom;
 
 impl Editor {
     pub(super) fn focus_control(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
@@ -12,6 +13,7 @@ impl Editor {
     }
 
     pub(super) fn deck(&self, cx: &Context<Self>) -> gpui::AnyElement {
+        let layout = self.session().project().workspace;
         let cards = self
             .session()
             .project()
@@ -22,6 +24,7 @@ impl Editor {
         div()
             .flex()
             .flex_col()
+            .relative()
             .flex_1()
             .min_w_0()
             .border_l_1()
@@ -30,7 +33,8 @@ impl Editor {
             .child(
                 div()
                     .h(px(30.0))
-                    .px_3()
+                    .flex_shrink_0()
+                    .px_1()
                     .flex()
                     .items_center()
                     .border_b_1()
@@ -39,10 +43,27 @@ impl Editor {
                         div()
                             .flex_1()
                             .font_weight(FontWeight::MEDIUM)
+                            .min_w_0()
+                            .truncate()
                             .child("Control Panel"),
                     )
                     .child(
+                        button(
+                            "controls-reset",
+                            format!("{:.0}%", layout.control_zoom * 100.0),
+                        )
+                        .debug_selector(|| "controls-reset".into())
+                        .text_xs()
+                        .px_1()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.control_pan = Default::default();
+                            this.set_control_zoom(1.0);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
                         button("add-control", "+ Add")
+                            .px_1()
                             .text_xs()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.control_menu = !this.control_menu;
@@ -90,12 +111,30 @@ impl Editor {
                         })),
                 )
             })
-            .child(
+            .child(zoom::Zoomed(
+                layout.control_zoom,
+                cx.weak_entity(),
                 div()
+                    .text_sm()
                     .id("performance-canvas")
                     .relative()
                     .w_full()
-                    .overflow_scroll()
+                    .overflow_hidden()
+                    .on_mouse_down(
+                        MouseButton::Middle,
+                        cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                            this.finish_gesture();
+                            this.drag = Some(Drag::ControlPan(this.control_pan, event.position));
+                            window.focus(&this.focus, cx);
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    )
+                    .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
+                        this.control_pan += event.delta.pixel_delta(px(20.0));
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
                     .flex_1()
                     .min_h_0()
                     .when(cards.is_empty(), |element| {
@@ -107,11 +146,13 @@ impl Editor {
                                 .child("Add a control or pin a node parameter."),
                         )
                     })
-                    .children(cards),
-            )
+                    .children(cards)
+                    .into_any_element(),
+            ))
             .into_any_element()
     }
     fn control_card(&self, control: &ControlBinding, cx: &Context<Self>) -> gpui::AnyElement {
+        let z = self.session().project().workspace.control_zoom;
         let id = control.id;
         let origin = control.position;
         let size = control.size;
@@ -133,10 +174,10 @@ impl Editor {
         div()
             .id(SharedString::from(format!("control-{id}")))
             .absolute()
-            .left(px(origin.x))
-            .top(px(origin.y))
-            .w(px(size.x))
-            .h(px(size.y))
+            .left(px(origin.x * z) + self.control_pan.x)
+            .top(px(origin.y * z) + self.control_pan.y)
+            .w(px(size.x * z))
+            .h(px(size.y * z))
             .flex()
             .flex_col()
             .bg(rgb(SURFACE))
@@ -159,13 +200,14 @@ impl Editor {
                 div()
                     .flex()
                     .items_center()
-                    .h(px(24.0))
+                    .h(px(24.0 * z))
                     .flex_shrink_0()
                     .px_2()
                     .gap_1()
                     .child(
                         div()
                             .id(SharedString::from(format!("move-{id}")))
+                            .debug_selector(move || format!("move-{id}"))
                             .flex_1()
                             .text_xs()
                             .cursor_move()
@@ -207,7 +249,7 @@ impl Editor {
                     .absolute()
                     .bottom_0()
                     .right_0()
-                    .size(px(12.0))
+                    .size(px(12.0 * z))
                     .bg(rgb(BORDER))
                     .cursor_nwse_resize()
                     .on_mouse_down(

@@ -43,21 +43,29 @@ impl Editor {
                         .enumerate()
                         .filter(|(_, p)| matches!(p.signal, SignalType::Scalar | SignalType::Text))
                         .map(|(p, v)| (p, ControlTarget::Output, v.name.as_str())),
+                )
+                .chain(
+                    schema
+                        .properties
+                        .iter()
+                        .map(|p| (0, ControlTarget::Property(p.key.clone()), p.label.as_str())),
                 );
             for (parameter, target, name) in targets {
                 let mut binding = control.clone();
                 binding.node = node.id;
                 binding.parameter = parameter;
-                binding.target = target;
+                binding.target = target.clone();
                 binding.range = None;
                 binding.display = Default::default();
-                if target == ControlTarget::Output {
+                if matches!(target, ControlTarget::Property(_)) {
+                    binding.widget = WidgetKind::Label;
+                } else if target == ControlTarget::Output {
                     binding.widget = if schema.outputs[parameter].signal == SignalType::Text {
                         WidgetKind::Label
                     } else {
                         WidgetKind::Meter
                     };
-                } else if control.target == ControlTarget::Output {
+                } else if control.target != ControlTarget::Parameter {
                     binding.widget = WidgetKind::Slider;
                 }
                 if !valid_control(&binding, node, self.session().node_factory()) {

@@ -64,6 +64,12 @@ impl ImageInputs {
             errors: HashMap::new(),
         }
     }
+    pub fn ready(&self, node: NodeId) -> bool {
+        self.inputs
+            .iter()
+            .find(|i| i.node == node)
+            .is_none_or(|i| i.applied.as_ref() == Some(&i.source))
+    }
     pub fn prepare(
         &mut self,
         device: &wgpu::Device,

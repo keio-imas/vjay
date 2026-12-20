@@ -37,6 +37,9 @@ fn folder_video_switches_on_click_index_and_signal_using_hardware_decoding() {
                 .success()
         );
     }
+    image::RgbImage::from_pixel(160, 90, image::Rgb([0, 255, 0]))
+        .save(directory.path().join("c.png"))
+        .unwrap();
     let runtime = WgpuRuntimeFactory::headless(
         Arc::new(FfmpegDecoderFactory::videotoolbox(
             "ffmpeg".into(),
@@ -45,6 +48,7 @@ fn folder_video_switches_on_click_index_and_signal_using_hardware_decoding() {
         vjay_infrastructure::gpu::programs::builtin_programs(),
     )
     .unwrap()
+    .with_images(Arc::new(vjay_infrastructure::images::RasterImageLoader))
     .with_asset_sources(Arc::new(FileCollectionFactory::default()))
     .with_gpu_video(Some(Arc::new(
         vjay_infrastructure::media::macos::MetalMovieFactory::new(
@@ -86,7 +90,11 @@ fn folder_video_switches_on_click_index_and_signal_using_hardware_decoding() {
     session.render_at(0.0).unwrap();
     let red = session.capture().unwrap().rgba;
     assert!(red[0] > 240 && red[2] < 5);
-    assert_eq!(session.asset_source_items(video).len(), 2);
+    assert_eq!(session.asset_source_items(video).len(), 3);
+    session.set_parameter(video, 6, 2.0).unwrap();
+    session.render_at(0.02).unwrap();
+    let green = session.capture().unwrap().rgba;
+    assert_eq!(&green[..3], &[0, 255, 0]);
     session.set_parameter(video, 6, 1.0).unwrap();
     session.render_at(0.04).unwrap();
     let blue = session.capture().unwrap().rgba;

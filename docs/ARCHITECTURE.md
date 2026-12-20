@@ -415,6 +415,13 @@ through read-only file handles, then queries a private snapshot with read-only S
 and `query_only`. It never checkpoints, repairs, or opens the original DB with SQLite.
 History is delayed metadata, not a reliable live playback-position signal.
 
+PRO DJ LINK nodes share a passive beat receiver. Enabling metadata starts a
+shared virtual player on a separate worker because looking up a title requires
+active participation in the DJ network. The worker publishes immutable snapshots
+indexed by player number. Each node selects its own source and reuses its last
+snapshot if the worker is publishing. Dropping the last metadata subscription
+stops the virtual player while passive beat subscribers can continue listening.
+
 ### Video-sharing boundary and the readback exception
 
 Opaque `StreamRequest` providers are resolved by the injected `VideoIoRegistry`.

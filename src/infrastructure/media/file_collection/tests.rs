@@ -34,3 +34,27 @@ fn folders_sort_and_playlist_order_and_original_files_are_preserved() {
     let mut job = factory.start(&request(&list, 3)).unwrap();
     assert!(matches!(job.poll(FrameDelivery::Exact).unwrap(),Err(e) if e.contains("index")));
 }
+
+#[test]
+fn mixed_media_ignores_unrelated_files_and_preserves_playlist_order() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["a.MOV", "b.JpEg", "c.PNG", "note.txt", ".DS_Store"] {
+        std::fs::write(dir.path().join(name), []).unwrap();
+    }
+    let list = dir.path().join("set.m3u8");
+    std::fs::write(&list, "#EXTM3U\nc.PNG\na.MOV\nb.JpEg\na.MOV\n").unwrap();
+    let labels = |path: &Path, filter| {
+        read_collection(path, filter)
+            .unwrap()
+            .iter()
+            .map(|item| item.label.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(labels(dir.path(), "media"), ["a.MOV", "b.JpEg", "c.PNG"]);
+    assert_eq!(
+        labels(&list, "media"),
+        ["c.PNG", "a.MOV", "b.JpEg", "a.MOV"]
+    );
+    assert_eq!(labels(dir.path(), "video"), ["a.MOV"]);
+    assert_eq!(labels(dir.path(), "image"), ["b.JpEg", "c.PNG"]);
+}

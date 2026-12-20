@@ -55,12 +55,16 @@ target/release/vjay --project sample/anime-club.vjay.json --output-window
 ```
 
 The template contains no copyrighted media, local media paths, or external service
-connections. Each empty deck shows an animated Pattern until its video is ready.
+connections. Each empty deck shows an animated Pattern until its video or image is ready.
 
 1. In Settings, choose the headphone audio output. The DJ's floor audio remains the
    reference; this project routes video audio only to Cue / Headphones.
-2. Use **A / Load folder or playlist** and **B / Load folder or playlist** in Control Panel
-   to choose your own video files, folders or `.m3u` / `.m3u8` playlists.
+2. Choose each deck's source independently in Control Panel.
+   - Leave **YouTube** off to select local videos, images, mixed folders or `.m3u` / `.m3u8` playlists
+     with **Load folder or playlist**.
+   - Click **A / YouTube URL** or **B / YouTube URL** in Control Panel, paste the link,
+     click **Apply**, then enable that deck’s **YouTube** switch.
+     The switch routes the picture, headphone audio and transport controls together.
 3. Each deck has a Seek slider displaying `hh:mm:ss.fff / hh:mm:ss.fff`, Rate %, Listen,
    Loop, Play/Pause, Set cue, Cue, held Nudge −/+, and Jog −/+10 ms controls.
 4. Enable **Listen A** or **Listen B** to hear that deck in headphones. Both start off.
@@ -70,9 +74,30 @@ connections. Each empty deck shows an animated Pattern until its video is ready.
    only; headphone selection and deck transports stay independent. Q toggles A playback;
    W toggles B playback when text inputs are unfocused.
 
-Control Panel scrolls vertically to reveal lower rows. Perform view gives the controls more
-space. Both decks are ordinary Files → Loadable Video, Deck Rate, Seek Control and control
-nodes. Their patch wiring is editable, and Keyboard/MIDI/OSC nodes can replace or extend
+### Program FX
+
+Hold a pad below the crossfader to apply an effect to the mixed picture. Release it
+to return to the original picture. Blackout follows the effects. Headphone audio
+is independent of the pads.
+
+| Mosaic | Duplicate Grid | Kaleidoscope | Punch Zoom |
+| --- | --- | --- | --- |
+| Square pixels | 3 × 3 tiles | Rotating mirrored wedges | Center crop |
+| **RGB Split** | **Glitch** | **Duotone** | **Invert** |
+| Offset color channels | Moving horizontal slices | Indigo and pink | Negative colors |
+
+The eight Button gates feed one **PROGRAM / FX** GLSL node. Map multiple gates
+to keyboard or MIDI controls to combine effects.
+
+### Control Panel navigation
+
+Use Cmd or Ctrl and the mouse wheel over Control Panel to zoom around the pointer
+from 25% to 400%. Scroll or drag with the middle mouse button to pan. Click the percentage to reset
+the view. The project saves the zoom level separately from the patch zoom.
+To add URL controls in other projects, use **Pin** next to **Video URL** in Inspector.
+
+Perform view gives the controls more space. Each deck switches between Files → Loadable Video and Internal Browser.
+The patch wiring is editable, and Keyboard/MIDI/OSC nodes can replace or extend
 the transport buttons. Empty decks do not disable the other deck's headphone route.
 
 See [readout settings](PATCHING_AND_TRANSPORT.md#choose-numeric-or-time-display) to switch
