@@ -46,6 +46,7 @@ impl Editor {
         id: NodeId,
         parameter: usize,
         zoom: f32,
+        list_height: f32,
         cx: &Context<Self>,
     ) -> gpui::AnyElement {
         let count = self.session().asset_source_items(id).len();
@@ -110,7 +111,7 @@ impl Editor {
                                 .collect::<Vec<_>>()
                         }),
                     )
-                    .h(px(168.0 * zoom))
+                    .h(px(list_height * zoom))
                     .on_scroll(|_, _, cx| cx.stop_propagation()),
                 )
             })

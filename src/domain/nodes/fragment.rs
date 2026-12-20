@@ -15,6 +15,8 @@ impl Node for FragmentNode {
             schema.parameters = uniforms
                 .iter()
                 .map(|u| ParameterInfo {
+                    items: vec![],
+                    items_property: None,
                     name: u.name.clone(),
                     range: Parameter::new("Uniform", u.min, u.max, u.default),
                 })

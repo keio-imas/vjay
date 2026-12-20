@@ -93,7 +93,11 @@ impl SignalEngine {
                 );
             }
         }
-        for index in graph.topological_order().map_err(|e| e.to_string())? {
+        let order = graph.topological_order().map_err(|e| e.to_string())?;
+        let before = self
+            .text
+            .rebuild(graph, factory, &self.parameters, &self.files, &order)?;
+        for index in order {
             let record = &graph.nodes()[index];
             let node = factory.get(&record.type_id)?;
             let feedback = node.feedback();
@@ -121,7 +125,18 @@ impl SignalEngine {
                 .resize(self.input_scratch.len().max(descriptor.inputs.len()), None);
             self.output_scratch
                 .resize(self.output_scratch.len().max(descriptor.outputs.len()), 0.0);
+            let text_inputs: Vec<_> = descriptor
+                .inputs
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.signal == SignalType::Text)
+                .map(|(port, _)| self.text.input_slot(record.id, port))
+                .collect();
+            self.text_scratch
+                .resize(self.text_scratch.len().max(text_inputs.len()), None);
             self.steps.push(SignalStep {
+                text_before: before[index],
+                text_inputs,
                 feedback: is_feedback,
                 node: record.id,
                 type_id: record.type_id.to_string(),
@@ -150,7 +165,6 @@ impl SignalEngine {
             });
         }
         self.steps.sort_by_key(|step| !step.feedback);
-        self.text.rebuild(graph, factory, &self.parameters)?;
         Ok(())
     }
 }

@@ -2,11 +2,15 @@ use super::*;
 use vjay_application::project::{ControlBinding, WidgetKind};
 
 mod appearance;
+mod grid;
 mod parameter;
 mod zoom;
 pub(super) use appearance::color;
 
 impl Editor {
+    pub(super) fn control_scale(&self) -> f32 {
+        self.control_fit * self.session().project().workspace.control_zoom
+    }
     pub(super) fn focus_control(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.selection.clear();
         self.selected_control = (!self.controls_locked).then_some(id);
@@ -64,7 +68,7 @@ impl Editor {
                         })),
                     )
                     .when(!self.controls_locked, |e| {
-                        e.child(
+                        e.children(grid::tools(self, cx)).child(
                             self.icon("add-control", Icon::Add, "Add control", self.control_menu)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.control_menu = !this.control_menu;
@@ -139,7 +143,7 @@ impl Editor {
                 )
             })
             .child(zoom::Zoomed(
-                layout.control_zoom,
+                self.control_scale(),
                 cx.weak_entity(),
                 div()
                     .text_sm()
@@ -166,6 +170,9 @@ impl Editor {
                     }))
                     .flex_1()
                     .min_h_0()
+                    .when(layout.control_grid && !self.controls_locked, |e| {
+                        e.child(grid::background(self))
+                    })
                     .when(cards.is_empty(), |element| {
                         element.child(
                             div()
@@ -181,7 +188,7 @@ impl Editor {
             .into_any_element()
     }
     fn control_card(&self, control: &ControlBinding, cx: &Context<Self>) -> gpui::AnyElement {
-        let z = self.session().project().workspace.control_zoom;
+        let z = self.control_scale();
         let id = control.id;
         let origin = control.position;
         let size = control.size;
@@ -213,8 +220,8 @@ impl Editor {
         div()
             .id(SharedString::from(format!("control-{id}")))
             .absolute()
-            .left(px(origin.x * z) + self.control_pan.x)
-            .top(px(origin.y * z) + self.control_pan.y)
+            .left(px(origin.x * z) + self.control_pan.x + self.control_offset.x)
+            .top(px(origin.y * z) + self.control_pan.y + self.control_offset.y)
             .w(px(size.x * z))
             .h(px(size.y * z))
             .flex()
@@ -312,6 +319,7 @@ impl Editor {
                 e.child(
                     div()
                         .id(SharedString::from(format!("resize-{id}")))
+                        .debug_selector(move || format!("resize-{id}"))
                         .absolute()
                         .bottom_0()
                         .right_0()

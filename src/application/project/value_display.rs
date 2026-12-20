@@ -6,12 +6,14 @@ pub enum ValueFormat {
     #[default]
     Number,
     Timecode,
+    Playback,
 }
 impl ValueFormat {
-    pub const ALL: [Self; 2] = [Self::Number, Self::Timecode];
+    pub const ALL: [Self; 3] = [Self::Number, Self::Timecode, Self::Playback];
     pub fn name(self) -> &'static str {
         match self {
             Self::Number => "Number",
+            Self::Playback => "Playback",
             Self::Timecode => "hh:mm:ss.fff",
         }
     }
@@ -20,22 +22,11 @@ impl ValueFormat {
             return "—".into();
         }
         match self {
+            Self::Playback if value < 0. => "Idle".into(),
+            Self::Playback if value > 0.5 => "Playing".into(),
+            Self::Playback => "Paused".into(),
             Self::Number => format!("{value:.precision$}", precision = precision.min(9)),
-            Self::Timecode => {
-                let ms = (value.abs() * 1000.0).round() as u64;
-                let sign = if value.is_sign_negative() && ms > 0 {
-                    "-"
-                } else {
-                    ""
-                };
-                format!(
-                    "{sign}{:02}:{:02}:{:02}.{:03}",
-                    ms / 3_600_000,
-                    ms / 60_000 % 60,
-                    ms / 1000 % 60,
-                    ms % 1000
-                )
-            }
+            Self::Timecode => vjay_domain::transport::timecode(value).to_string(),
         }
     }
 }

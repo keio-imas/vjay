@@ -90,6 +90,9 @@ pub struct FileContext<'a> {
 }
 pub type FileEvaluate = fn(&FileContext<'_>, &mut [Option<FileValue>]);
 pub trait SignalInputs {
+    fn detents(&self, _: NodeId) -> f32 {
+        0.
+    }
     fn media(&self, _: NodeId) -> crate::transport::MediaState {
         Default::default()
     }
@@ -115,6 +118,9 @@ pub trait SignalInputs {
     fn external(&self, channel: &str, output: usize) -> f32;
 }
 pub struct ScalarContext<'a> {
+    pub text_inputs: &'a [Option<std::sync::Arc<str>>],
+    /// Monotonic control clock, shared with timestamped tap events.
+    pub seconds: f64,
     pub node: NodeId,
     pub delta: f64,
     pub settings: &'a NodeSettings,
@@ -139,6 +145,7 @@ pub struct ScalarRoute {
 }
 
 pub struct TextContext<'a> {
+    pub files: &'a [Option<FileValue>],
     pub node: NodeId,
     pub parameters: &'a [f32],
     pub inputs: &'a [Option<std::sync::Arc<str>>],

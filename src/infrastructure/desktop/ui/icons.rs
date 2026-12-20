@@ -2,6 +2,9 @@ use super::*;
 
 #[derive(Clone, Copy)]
 pub(super) enum Icon {
+    Grid,
+    GridSnap,
+    ItemSnap,
     Lock,
     Unlock,
     Eye,
@@ -140,6 +143,25 @@ impl Icon {
     fn draw(self, p: &mut Pen) {
         use Icon::*;
         match self {
+            Grid => {
+                p.rect(2, 2, 16, 16);
+                for n in [7, 13] {
+                    p.line(&[(2, n), (18, n)]);
+                    p.line(&[(n, 2), (n, 18)]);
+                }
+            }
+            GridSnap => {
+                p.line(&[(2, 8), (18, 8)]);
+                p.line(&[(8, 2), (8, 18)]);
+                p.rect(11, 11, 6, 6);
+                p.line(&[(2, 2), (5, 5)]);
+                p.line(&[(2, 5), (5, 5), (5, 2)]);
+            }
+            ItemSnap => {
+                p.line(&[(2, 2), (2, 18)]);
+                p.rect(5, 3, 12, 5);
+                p.rect(5, 12, 8, 5);
+            }
             Lock | Unlock => {
                 p.rect(4, 9, 12, 9);
                 p.line(&[(10, 12), (10, 15)]);

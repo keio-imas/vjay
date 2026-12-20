@@ -87,7 +87,14 @@ impl Editor {
         let info = &self.session().schema(node).parameters[parameter];
         button(
             SharedString::from(format!("choice-{}-{parameter}", node.0)),
-            info.choice_label(value).unwrap_or("Unknown"),
+            "",
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(info.menu_label(value).unwrap_or("Unknown").to_owned()),
         )
         .debug_selector(move || format!("choice-{}-{parameter}", node.0))
         .w_full()
@@ -97,7 +104,6 @@ impl Editor {
         .bg(rgb(BACKGROUND))
         .border_1()
         .border_color(rgb(BORDER))
-        .child(div().flex_1())
         .child(
             div()
                 .text_color(rgb(MUTED))
@@ -205,8 +211,10 @@ impl Editor {
         let choices: Vec<(String, f32)> = match &target {
             ChoiceTarget::Parameter(index) => {
                 let info = schema.parameters.get(*index)?;
-                info.choices
+                info.items
                     .iter()
+                    .map(String::as_str)
+                    .chain(info.choices.iter().copied())
                     .enumerate()
                     .map(|(i, label)| (label.to_string(), info.min + i as f32))
                     .collect()

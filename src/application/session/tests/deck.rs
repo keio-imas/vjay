@@ -24,8 +24,8 @@ fn ear_matching_needs_no_bpm_jogs_from_playhead_and_retains_pitch_after_pause() 
     s.jog_clip(video, 0.01).unwrap();
     s.render_at(3.001).unwrap();
     assert!(
-        (s.clip_position(video).unwrap().seconds - before - 0.01).abs() < 1e-4,
-        "jog must not return to the original cue"
+        (s.clip_position(video).unwrap().seconds - before - 0.001 * 1.015 - 0.01).abs() < 1e-4,
+        "jog must add to uninterrupted playback"
     );
     s.mark_cue(video).unwrap();
     let cue = s.clip_position(video).unwrap().seconds;

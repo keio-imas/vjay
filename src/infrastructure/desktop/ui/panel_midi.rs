@@ -5,7 +5,11 @@ impl Editor {
     pub(super) fn panel_mapping(&self, c: &ControlBinding, axis: usize, cx: &Context<Self>) -> Div {
         let id = c.id;
         let listening = self.session().panel_learning() == Some((id, axis));
-        let heading = if c.midi_axes() == 1 {
+        let encoder = self.session().schema(c.node).capabilities.encoder_parameter
+            == Some(c.parameter + axis);
+        let heading = if encoder {
+            "Wheel · Relative CC"
+        } else if c.midi_axes() == 1 {
             "MIDI"
         } else if axis == 0 {
             "MIDI · X"

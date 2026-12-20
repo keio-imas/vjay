@@ -57,6 +57,8 @@ target/release/vjay --project sample/anime-club.vjay.json --output-window
 The template contains no copyrighted media, local media paths, or external service
 connections. Each empty deck shows an animated Pattern until its video or image is ready.
 
+Expand Control Panel with its four-corner button. At 100% zoom, the two decks fit the window with the crossfader in the center. Click the zoom percentage to reset pan and zoom.
+
 1. In Settings, choose the headphone audio output. The DJ's floor audio remains the
    reference; this project routes video audio only to Cue / Headphones.
 2. Choose each deck's source independently in Control Panel.
@@ -66,13 +68,44 @@ connections. Each empty deck shows an animated Pattern until its video or image 
      click **Apply**, then enable that deck’s **YouTube** switch.
      The switch routes the picture, headphone audio and transport controls together.
 3. Each deck has a Seek slider displaying `hh:mm:ss.fff / hh:mm:ss.fff`, Rate %, Listen,
-   Loop, Play/Pause, Set cue, Cue, held Nudge −/+, and Jog −/+10 ms controls.
+   Loop, Play/Pause, Set cue, Cue, held Nudge −/+, and Jog buttons for ±10 and ±100 ms.
+   The playback button lights up while playing and shows **Playing**, **Paused**
+   or **Idle** for the selected source. Press it once to switch playback.
+   Set **Nudge %** from 0 to 20. At 4%, holding Nudge + raises 125% playback to 130%.
+   Release it to return to 125%. Jog shifts the playhead while playback continues.
 4. Enable **Listen A** or **Listen B** to hear that deck in headphones. Both start off.
    Adjust Rate % to remove drift, Nudge to correct phase, and Jog for small position steps.
    You do not need to know the floor track's BPM. Rate changes also change audio pitch.
 5. Crossfade moves the Program image between A at 0 and B at 1. Blackout affects Program
    only; headphone selection and deck transports stay independent. Q toggles A playback;
    W toggles B playback when text inputs are unfocused.
+
+### Map a DJ controller
+
+In MIDI Learn, select **Wheel ms/step** on one deck and turn the platter.
+Only a CC can teach this control. A separate touch Note is ignored.
+Use **2’s comp** for wheels that send 1 forward and 127 backward. Select
+Offset 64 or sign magnitude for other relative encoders. Set the wheel sensitivity
+in milliseconds per step (default 5). Repeat on the other deck with its own MIDI
+channel or CC number. Map Nudge buttons as gates so release restores the base rate.
+Map playback as a momentary button and BPM Sync as a toggle.
+
+### Match a deck to the floor
+
+1. Start playback with **BPM Sync** off and **Rate %** at 100. Enable **Listen** for that deck.
+2. Set **Clip source** to **Tap** and press **Tap clip** on several consecutive beats in the video.
+   If you know the original BPM, choose **Manual**, enter it and press **Tap clip** once on a beat.
+   Each deck measures intervals in media seconds. Files and YouTube keep separate
+   tapped tempos and beat origins on each deck. Manual BPM is shared within a deck.
+   For YouTube, wait for the URL to finish loading and start playback before tapping.
+3. Press **TAP DJ** to the floor beat. Both decks share this clock. If you know the DJ tempo,
+   choose **Manual** under **DJ source**, set the BPM and press **Phase zero** on a beat.
+   **Phase zero** also lets you correct the beat without changing a tapped BPM.
+4. Enable the deck's **BPM Sync** to use DJ BPM divided by clip BPM.
+   A 100 BPM clip follows a 125 BPM floor track at 125% speed. **Sync trim %** adjusts this ratio.
+5. Press **Align** once to jog to the nearest matching beat. This can jump up to half a clip beat.
+   Use headphones and Nudge or Jog to compensate for latency. Align matches beat position only.
+   Choose the correct bar or lyric with Seek or Cue. Re-mark the beat when changing clips.
 
 ### Program FX
 
@@ -85,9 +118,17 @@ is independent of the pads.
 | Square pixels | 3 × 3 tiles | Rotating mirrored wedges | Center crop |
 | **RGB Split** | **Glitch** | **Duotone** | **Invert** |
 | Offset color channels | Moving horizontal slices | Indigo and pink | Negative colors |
+| **Mirror** | **Flip** | **Ripple** | **Posterize** |
+| Horizontal reflection | Vertical flip | Horizontal waves | Six levels per channel |
+| **Mono** | **Scanlines** | **Pulse** | **Strobe** |
+| Grayscale | Horizontal bands | Zoom on DJ beats | Gate on DJ beats |
 
-The eight Button gates feed one **PROGRAM / FX** GLSL node. Map multiple gates
-to keyboard or MIDI controls to combine effects.
+The 16 Button gates feed **PROGRAM / FX**. Hold multiple pads to combine effects.
+**Transition** sets the crossfader style. Choose Mix, dip to black or white, three wipe
+directions, Iris, Dissolve or Blinds. Both endpoints always show the corresponding deck.
+
+Choose a file, folder or playlist in **Watermark image** and turn on **Watermark**.
+Adjust **Size** and drag on **Position**. The overlay follows FX and precedes Blackout.
 
 ### Control Panel navigation
 

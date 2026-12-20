@@ -53,6 +53,20 @@ impl Editor {
                 .child(self.change_binding(id, cx))
                 .into_any_element();
         }
+        let panel = if control.widget == WidgetKind::Menu
+            && let Some(key) = descriptor.parameters[control.parameter].items_property
+        {
+            let node = control.node;
+            panel.child(
+                button("menu-edit-items", "Edit menu items…").on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.open_configuration(Target::Property(node, key.into()), window, cx)
+                    },
+                )),
+            )
+        } else {
+            panel
+        };
         let panel = panel
             .child(
                 button("control-range", "Edit value range…").on_click(cx.listener(
@@ -111,6 +125,7 @@ impl Editor {
                     WidgetKind::Slider
                         | WidgetKind::Meter
                         | WidgetKind::Number
+                        | WidgetKind::Button
                         | WidgetKind::Knob
                         | WidgetKind::Label
                 ),

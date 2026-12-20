@@ -85,7 +85,7 @@ without joining Program. A failed optional preview reports its own error.
 
 ## Control Panel
 
-Add Slider, Knob, Toggle, Button, XY pad, Number, Meter, Label, or Files from the **+** menu.
+Add Slider, Knob, Toggle, Button, XY pad, Number, Meter, Label, Files, or Menu from the **+** menu.
 This also creates the corresponding unconnected control node. Parameter **Pin**, numeric
 output **Meter**, text output labels, and **Pin Files to Control Panel** provide other bindings.
 
@@ -97,6 +97,12 @@ Drag the title or the small top grip to move a control. Drag its lower-right cor
 to resize it. The selected control has a × button for removal. A slider or meter
 becomes vertical when its height exceeds its width.
 
+Unlock the panel to access three independent toolbar switches. **Show grid** draws
+an 8-unit grid. **Snap to grid** aligns the top-left corner during moves and the
+bottom-right corner during resizes. **Snap to items** matches nearby edges and
+aligns centers when moving. Item alignment takes priority within five screen pixels.
+Hold Alt (Option on macOS) to bypass snapping. The project saves all three switches.
+
 In Inspector, click the eye icon to show or hide the label without deleting the name.
 Choose a swatch or click the hex value to enter a custom six-digit RGB color.
 Each control saves its appearance with the project.
@@ -105,6 +111,25 @@ Click the open padlock to hide editing handles and use the full pad surface duri
 Click the closed padlock to resume arranging controls. For a dedicated controller display,
 open **Control Panel** with the outward arrow, move it to the desired monitor, and click its
 four-corner button.
+
+### Menu and type conversion
+
+Choose **+ → Menu**. Select its title and click **Edit menu items…** in Inspector.
+Enter one item per line. The list accepts 1–128 nonempty lines and trims surrounding spaces.
+The selected name appears on the control. The Menu node sends the zero-based **Index**
+and the selected **Text** together. For example, wire Index to a selector and Text to
+a Text node. Pin an existing choice parameter to use its built-in options directly.
+
+Search for **Cast** in Nodes.
+
+| Node | Input | Output |
+| --- | --- | --- |
+| Number to Text | Value | Auto, fixed decimals (0–9), or timecode from seconds |
+| Text to Number | Text | A finite number or elapsed seconds from signed hh:mm:ss.fff. Invalid input gives Fallback and Valid = 0 |
+| File to Text | File | Name including extension, stem, extension without the dot, and path |
+
+For a BPM overlay, wire Tap tempo BPM to Number to Text Value, choose Fixed decimals,
+set Decimals to 1 and connect Text to the Text node.
 
 ## Multiple output windows
 
@@ -216,7 +241,7 @@ instead holds the attack while pressed. Zero attack/release makes that direction
 
 ## Control Panel MIDI Learn
 
-1. Unlock the Control Panel and select a Slider, Knob, Number, Button, Toggle or XY Pad.
+1. Unlock the Control Panel and select a Slider, Knob, Number, Button, Toggle, Menu or XY Pad.
 2. In Inspector, click **MIDI → Learn** and move a hardware control. Learn X and Y
    separately. Learning starts MIDI reception and captures the device, channel and
    message. A note release cannot start a mapping.
@@ -260,8 +285,17 @@ Channel and polyphonic pressure use 7 bits.
   Numeric and Boolean arguments at indices 0–31 retain their original positions.
   The browser holds up to 4096 channels per endpoint. Restart reception to clear it.
   OSC sending is not implemented.
-- **Tap tempo:** use its node action, Tap input, or toolbar Tap to estimate BPM and output
-  Beat / Phase / BPM. Keyboard and MIDI can drive Tap.
+- **Tap tempo** accepts the node action, toolbar Tap and rising edges at Tap.
+  Each tap emits Beat = 1 and Phase = 0 on the evaluation frame. Frequency in Hz equals
+  BPM × Division / 60. Set BPM source to Manual to keep a fixed BPM. Reset phase
+  re-anchors the cycle without adding an interval to the tempo estimate.
+- **Phase** follows a connected phase or runs at its own frequency. Reset marks the current
+  position as zero. Multiplier subdivides the cycle, Offset shifts it and Duty sets pulse width.
+  Wire Tap tempo Phase directly to Strobe Phase or through Phase for subdivisions.
+  LFO, Pattern and Noise also accept Phase. A negative phase selects the internal clock
+  on Strobe, Pattern and Noise.
+- **Clip Beat** measures taps against elapsed media seconds. See the
+  [two-deck workflow](SAMPLES.md#match-a-deck-to-the-floor) for BPM Sync and Align.
 - **Ableton Link:** Enabled joins a session. Outputs include BPM, Beat, Phase, Pulse, Peers,
   and Playing. Quantum defaults to 4. Editing Tempo sends a tempo request; normal updates
   follow the session. Start/Stop sync is optional; Transport -1 follows, 0 stops, 1 requests

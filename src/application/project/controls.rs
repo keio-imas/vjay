@@ -109,6 +109,9 @@ pub fn valid_control(
                         .is_some_and(|p| p.signal == vjay_domain::port::SignalType::Scalar)
                 })
             })
+        && (control.widget != WidgetKind::Menu
+            || (control.target == ControlTarget::Parameter
+                && descriptor.parameters[control.parameter].has_choices()))
         && (control.widget != WidgetKind::Files
             || (control.target == ControlTarget::Parameter
                 && descriptor.capabilities.asset_selection_parameter == Some(control.parameter)))

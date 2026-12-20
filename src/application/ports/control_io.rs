@@ -3,6 +3,7 @@ use vjay_domain::graph::NodeId;
 
 #[derive(Clone, Debug)]
 pub enum ControlEvent {
+    Turn(NodeId, i32),
     NodeFile {
         node: vjay_domain::graph::NodeId,
         values: Vec<Option<vjay_domain::execution::FileValue>>,

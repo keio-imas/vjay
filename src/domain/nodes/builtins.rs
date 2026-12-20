@@ -7,6 +7,7 @@ pub(crate) mod scalar;
 
 pub fn registry() -> NodeRegistry {
     let mut registry = NodeRegistry::default();
+    crate::nodes::cast::register(&mut registry);
     crate::composition::register(&mut registry);
     crate::nodes::seek_control::register(&mut registry);
     crate::nodes::deck_rate::register(&mut registry);
@@ -90,5 +91,28 @@ impl Node for SignalNode {
             state: vec![0.0; self.cells],
             tap: self.tap,
         })
+    }
+}
+
+// Preserve the time-driven behavior of projects saved before phase controls.
+pub(crate) struct PhasedImage {
+    pub image: ImageNode,
+    pub legacy_count: usize,
+}
+impl Node for PhasedImage {
+    fn descriptor(&self) -> &'static NodeDescriptor {
+        self.image.descriptor
+    }
+    fn migrate_parameters(&self, values: &mut Vec<f32>) {
+        if values.len() == self.legacy_count {
+            values.extend(
+                self.descriptor().parameters[self.legacy_count..]
+                    .iter()
+                    .map(|p| p.default),
+            );
+        }
+    }
+    fn image(&self, v: &[f32], s: &NodeSettings, output: usize) -> Option<ImageKernel> {
+        self.image.image(v, s, output)
     }
 }

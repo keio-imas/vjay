@@ -44,6 +44,8 @@ static STROBE: NodeDescriptor = NodeDescriptor {
     parameters: &[
         P::new("Frequency (Hz)", 0.0, 20.0, 4.0),
         P::new("Duty", 0.0, 1.0, 0.5),
+        P::new("Phase (-1 auto)", -1., 1., -1.),
+        P::new("Phase offset", -1., 1., 0.),
     ],
 };
 
@@ -74,9 +76,18 @@ pub(crate) fn register(registry: &mut NodeRegistry) {
         })
         .expect("valid built-in definition");
     registry
+        .register(crate::builtins::PhasedImage {
+            image: ImageNode {
+                descriptor: &STROBE,
+                selector: 9.,
+            },
+            legacy_count: 2,
+        })
+        .expect("valid strobe");
+    registry
         .register(ImageNode {
-            descriptor: &STROBE,
-            selector: 9.0,
+            descriptor: &TRANSITION,
+            selector: 25.0,
         })
         .expect("valid built-in definition");
     registry
@@ -86,3 +97,26 @@ pub(crate) fn register(registry: &mut NodeRegistry) {
         })
         .expect("valid built-in definition");
 }
+
+static TRANSITION: NodeDescriptor = NodeDescriptor {
+    type_id: "Transition",
+    name: "Transition",
+    category: "Compositing",
+    capabilities: Capabilities::NONE,
+    inputs: &[Port::texture("A"), Port::texture("B")],
+    outputs: &[Port::texture("Image")],
+    parameters: &[
+        P::new("Crossfade", 0., 1., 0.5),
+        P::new("Style", 0., 8., 0.).choices(&[
+            "Mix",
+            "Dip to black",
+            "Dip to white",
+            "Wipe right",
+            "Wipe left",
+            "Wipe down",
+            "Iris",
+            "Dissolve",
+            "Blinds",
+        ]),
+    ],
+};

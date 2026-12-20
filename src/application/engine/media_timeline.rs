@@ -33,6 +33,7 @@ struct Source {
     rate: f32,
     duration: f64,
     user_nudge: f32,
+    nudge_fraction: f32,
 }
 #[derive(Default)]
 pub struct MediaTimeline {
@@ -90,8 +91,10 @@ impl MediaTimeline {
                 rate: 1.0,
                 duration: 0.0,
                 user_nudge: 0.0,
+                nudge_fraction: 0.02,
             });
             s.speed = speed;
+            s.nudge_fraction = node.settings.nudge_percent * 0.01;
             s.position = position;
             s.bounds =
                 [b.looping, b.start, b.end].map(|p| p.and_then(|i| signals.parameter(node.id, i)));
@@ -165,7 +168,14 @@ impl MediaTimeline {
             s.read_commands(signals);
             s.rate = s.speed.read(&signals.values);
             let available = ready(s.node);
-            if available && s.ready && !moved && s.actions.is_empty() && s.pending_seek.is_none() {
+            if available
+                && s.ready
+                && !moved
+                && s.actions
+                    .iter()
+                    .all(|a| matches!(a, TransportAction::Jog(_)))
+                && s.pending_seek.is_none()
+            {
                 s.base += delta * f64::from(s.effective_speed());
             }
             s.ready = available;

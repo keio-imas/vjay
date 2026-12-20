@@ -55,6 +55,29 @@ impl ControlBinding {
 }
 
 impl MidiMapping {
+    pub(crate) fn detents(&self, raw: u16) -> Option<i32> {
+        if self.kind != MidiKind::Cc || raw > 127 {
+            return None;
+        }
+        let v = raw as i32;
+        let delta = match self.mode {
+            MidiMode::Offset => v - 64,
+            MidiMode::SignMagnitude => {
+                if v >= 64 {
+                    64 - v
+                } else {
+                    v
+                }
+            }
+            MidiMode::Relative => match v {
+                64 => 0,
+                65.. => v - 128,
+                _ => v,
+            },
+            _ => return None,
+        };
+        Some(if self.invert { -delta } else { delta })
+    }
     pub fn valid(&self) -> bool {
         self.channel.is_none_or(|v| v < 16)
             && self.number < 128
@@ -122,18 +145,9 @@ impl MidiState {
                 return (on && !was_on).then_some(if current > (lo + hi) * 0.5 { lo } else { hi });
             }
             Relative | Offset | SignMagnitude => {
-                let delta = match (map.mode, raw) {
-                    (SignMagnitude, v) if v > 63 => 64 - v as i16,
-                    (Offset, _) => raw as i16 - 64,
-                    (_, 0 | 64) => 0,
-                    (_, 1..=63) => raw as i16,
-                    _ => raw as i16 - 128,
-                };
-                return (delta != 0).then(|| {
-                    (current
-                        + if map.invert { -1. } else { 1. } * delta as f32 * (hi - lo) / (b - a))
-                        .clamp(lo, hi)
-                });
+                let delta = map.detents(raw)?;
+                return (delta != 0)
+                    .then(|| (current + delta as f32 * (hi - lo) / (b - a)).clamp(lo, hi));
             }
             _ => {}
         }

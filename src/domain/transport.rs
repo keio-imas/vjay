@@ -1,4 +1,27 @@
 pub mod tempo;
+
+pub fn timecode(seconds: f64) -> impl std::fmt::Display {
+    struct Timecode(f64);
+    impl std::fmt::Display for Timecode {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            let ms = (self.0.abs() * 1000.).round() as u64;
+            let sign = if self.0.is_sign_negative() && ms > 0 {
+                "-"
+            } else {
+                ""
+            };
+            write!(
+                f,
+                "{sign}{:02}:{:02}:{:02}.{:03}",
+                ms / 3_600_000,
+                ms / 60_000 % 60,
+                ms / 1000 % 60,
+                ms % 1000
+            )
+        }
+    }
+    Timecode(seconds)
+}
 use crate::{
     execution::{ScalarKernel, SignalInputs},
     graph::NodeId,

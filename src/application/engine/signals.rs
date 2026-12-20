@@ -41,6 +41,8 @@ impl ValueRef {
     }
 }
 struct SignalStep {
+    text_before: usize,
+    text_inputs: Vec<Option<usize>>,
     feedback: bool,
     node: NodeId,
     type_id: String,
@@ -56,6 +58,7 @@ struct SignalStep {
 pub struct SignalEngine {
     aliases: Vec<((NodeId, usize), (NodeId, usize))>,
     text: text::TextEngine,
+    text_scratch: Vec<Option<std::sync::Arc<str>>>,
     files: files::FileEngine,
     text_revision: u64,
     steps: Vec<SignalStep>,
@@ -131,7 +134,22 @@ impl SignalEngine {
             }
         }
         self.files.tick(&self.input);
+        // Flush the preceding text producers only when a scalar kernel needs them.
+        // Each text step runs exactly once, including in mixed-type chains.
+        let mut cursor = 0;
         for step in &self.steps {
+            if !step.text_inputs.is_empty() && !step.feedback {
+                self.text.tick(
+                    cursor..step.text_before,
+                    &self.input,
+                    &self.values,
+                    &self.files,
+                );
+                cursor = step.text_before;
+            }
+            for (target, slot) in self.text_scratch.iter_mut().zip(&step.text_inputs) {
+                *target = slot.map(|i| self.text.value(i).clone());
+            }
             for (index, value) in step.parameters.iter().enumerate() {
                 self.parameter_scratch[index] = value.read(&self.values);
             }
@@ -142,6 +160,8 @@ impl SignalEngine {
             output.fill(0.0);
             (step.evaluate)(
                 &ScalarContext {
+                    text_inputs: &self.text_scratch[..step.text_inputs.len()],
+                    seconds,
                     node: step.node,
                     delta,
                     settings: &step.settings,
@@ -156,7 +176,12 @@ impl SignalEngine {
                 self.values[index] = if value.is_finite() { value } else { 0.0 };
             }
         }
-        self.text.tick(&self.input, &self.values);
+        self.text.tick(
+            cursor..self.text.len(),
+            &self.input,
+            &self.values,
+            &self.files,
+        );
     }
     pub fn file_input_slot(&self, node: NodeId, p: usize) -> Option<usize> {
         self.files.input(node, p)

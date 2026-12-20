@@ -67,6 +67,21 @@ static TOGGLE: NodeDescriptor = NodeDescriptor {
     parameters: &[P::new("Value", 0.0, 1.0, 0.0).choices(crate::choices::SWITCH)],
 };
 
+static FEEDBACK_BUTTON: NodeDescriptor = NodeDescriptor {
+    type_id: "FeedbackButton",
+    name: "Feedback Button",
+    inputs: &[
+        Port::scalar("State").optional(),
+        Port::scalar("Ready").optional(),
+    ],
+    outputs: &[
+        Port::scalar("Gate"),
+        Port::scalar("Trigger"),
+        Port::scalar("State"),
+    ],
+    ..BUTTON
+};
+
 static BUTTON: NodeDescriptor = NodeDescriptor {
     type_id: ids::BUTTON,
     category: "Controls",
@@ -127,6 +142,21 @@ pub(super) fn register(registry: &mut NodeRegistry) {
             tap: None,
         })
         .expect("valid built-in definition");
+    registry
+        .register(SignalNode {
+            descriptor: &FEEDBACK_BUTTON,
+            evaluate: |c, s, out| {
+                scalar::button(c, s, &mut out[..2]);
+                out[2] = if c.inputs[1].unwrap_or(1.) > 0.5 {
+                    c.inputs[0].unwrap_or(out[0])
+                } else {
+                    -1.
+                };
+            },
+            cells: 1,
+            tap: None,
+        })
+        .expect("valid feedback button");
     registry
         .register(SignalNode {
             descriptor: &BUTTON,

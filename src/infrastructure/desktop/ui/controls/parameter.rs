@@ -24,7 +24,7 @@ impl Editor {
         let ratio = ((value - range[0]) / (range[1] - range[0])).clamp(0.0, 1.0);
         let driven = self.session().parameter_driven(id, index);
         let momentary = self.session().schema(id).capabilities.momentary_parameter == Some(index);
-        if momentary || !parameter.choices.is_empty() {
+        if momentary || parameter.has_choices() {
             return div()
                 .flex()
                 .flex_col()

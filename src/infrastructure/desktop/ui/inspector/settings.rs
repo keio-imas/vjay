@@ -78,7 +78,7 @@ impl Editor {
         if let Some(parameter) = capabilities.asset_selection_parameter {
             panel =
                 panel
-                    .child(self.collection_list(id, parameter, 1.0, cx))
+                    .child(self.collection_list(id, parameter, 1.0, 168.0, cx))
                     .child(button("pin-files", "Pin Files to Control Panel").on_click(
                         cx.listener(move |this, _, _, cx| {
                             let r = this.session_mut().pin_files(id);

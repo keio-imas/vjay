@@ -11,6 +11,7 @@ pub(super) struct InputState {
     pub keys: HashSet<String>,
     pub pressed: HashSet<String>,
     pub triggers: HashSet<NodeId>,
+    turns: Vec<(NodeId, i32)>,
     pub midi: MidiState,
     pub sources: HashMap<String, MidiState>,
     pub osc: std::collections::BTreeMap<String, Vec<(u8, f32, u64)>>,
@@ -30,6 +31,7 @@ impl InputState {
     pub fn begin_frame(&mut self) {
         self.pressed.clear();
         self.triggers.clear();
+        self.turns.clear();
         self.frame = self.frame.wrapping_add(1);
     }
     pub fn apply(&mut self, event: ControlEvent) {
@@ -66,6 +68,13 @@ impl InputState {
                     }
                 } else {
                     self.keys.remove(&key);
+                }
+            }
+            ControlEvent::Turn(node, delta) => {
+                if let Some((_, total)) = self.turns.iter_mut().find(|(n, _)| *n == node) {
+                    *total = total.saturating_add(delta);
+                } else if self.turns.len() < vjay_domain::graph::MAX_NODES {
+                    self.turns.push((node, delta));
                 }
             }
             ControlEvent::Trigger(node) => {
@@ -148,6 +157,12 @@ impl vjay_domain::execution::SignalInputs for InputState {
             f32::from(self.keys.contains(key)),
             f32::from(self.pressed.contains(key)),
         ]
+    }
+    fn detents(&self, node: NodeId) -> f32 {
+        self.turns
+            .iter()
+            .find(|(n, _)| *n == node)
+            .map_or(0., |(_, d)| *d as f32)
     }
     fn trigger(&self, node: NodeId) -> bool {
         self.triggers.contains(&node)

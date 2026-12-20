@@ -68,7 +68,7 @@ impl Element for Zoomed {
                 let old = this.session().project().workspace.control_zoom;
                 let delta = f32::from(event.delta.pixel_delta(px(20.0)).y);
                 let next = (old * (delta * 0.002).exp()).clamp(0.25, 4.0);
-                let cursor = event.position - bounds.origin;
+                let cursor = event.position - bounds.origin - this.control_offset;
                 this.control_pan = cursor - (cursor - this.control_pan) * (next / old);
                 this.set_control_zoom(next);
                 cx.stop_propagation();

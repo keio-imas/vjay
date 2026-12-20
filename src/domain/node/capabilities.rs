@@ -12,9 +12,10 @@ pub enum WidgetKind {
     Meter,
     Label,
     Files,
+    Menu,
 }
 impl WidgetKind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Slider,
         Self::Knob,
         Self::Toggle,
@@ -24,6 +25,7 @@ impl WidgetKind {
         Self::Meter,
         Self::Label,
         Self::Files,
+        Self::Menu,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -36,6 +38,7 @@ impl WidgetKind {
             Self::Meter => "Meter",
             Self::Label => "Label",
             Self::Files => "Files",
+            Self::Menu => "Menu",
         }
     }
 }
@@ -89,6 +92,7 @@ pub struct TempoSyncBinding {
 }
 #[derive(Clone, Copy, Debug)]
 pub struct RateBinding {
+    pub nudge: Option<usize>,
     pub mode: usize,
     pub rate: usize,
     pub range: usize,
@@ -136,6 +140,8 @@ pub struct Capabilities {
     pub widget: Option<WidgetKind>,
     pub range_parameters: Option<[usize; 2]>,
     pub momentary_parameter: Option<usize>,
+    /// Relative MIDI on this control emits detents instead of overwriting its sensitivity.
+    pub encoder_parameter: Option<usize>,
     pub settings: &'static [SettingEditor],
     pub tap: bool,
 }
@@ -157,6 +163,7 @@ impl Capabilities {
         widget: None,
         range_parameters: None,
         momentary_parameter: None,
+        encoder_parameter: None,
         settings: &[],
         tap: false,
     };

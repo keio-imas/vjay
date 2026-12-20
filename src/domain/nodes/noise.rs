@@ -22,6 +22,11 @@ impl Node for NoiseNode {
     fn descriptor(&self) -> &'static NodeDescriptor {
         self.0
     }
+    fn migrate_parameters(&self, v: &mut Vec<f32>) {
+        if v.len() == 2 {
+            v.push(-1.);
+        }
+    }
     fn image(&self, values: &[f32], settings: &NodeSettings, output: usize) -> Option<ImageKernel> {
         ImageNode {
             descriptor: self.0,
@@ -34,7 +39,11 @@ impl Node for NoiseNode {
             state: vec![0.0],
             tap: None,
             evaluate: |c, state, output| {
-                state[0] += c.delta * c.parameters[0] as f64 * c.parameters[1] as f64;
+                if c.parameters[2] >= 0. {
+                    state[0] = c.parameters[2] as f64 * c.parameters[0] as f64;
+                } else {
+                    state[0] += c.delta * c.parameters[0] as f64 * c.parameters[1] as f64;
+                }
                 output[0] = sample(state[0], 0.0, true);
             },
         })

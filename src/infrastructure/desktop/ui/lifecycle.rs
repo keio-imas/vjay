@@ -136,6 +136,8 @@ impl Editor {
             selected_control: None,
             control_menu: false,
             control_pan: Default::default(),
+            control_offset: Default::default(),
+            control_fit: 1.,
             insert_menu: None,
             patch_menu: None,
             configuration: None,

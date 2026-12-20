@@ -515,6 +515,12 @@ New control implementations can provide the same contract with different port la
 Control readouts are independent of interaction values. The application stores a numeric
 format plus optional scalar readout/total output indices on each Control Panel binding.
 GPUI uses that presentation contract for sliders, meters, knobs, numbers and numeric labels.
+A Feedback Button sends a momentary trigger while its light follows a separate state
+input. Playback feedback arrives through delayed media outputs so keyboard events,
+MIDI and source changes all update the same indicator without a second local latch.
+The editor stores grid visibility and snapping preferences with the workspace.
+Drag geometry stays in canvas units, with the item snap radius measured in screen pixels.
+
 Timecode formatting consumes seconds without rewriting graph values or control ranges.
 Seek Control accepts generic readout values through ordinary ports; the explicit media
 setup connects elapsed seconds and duration. No formatter looks up a concrete video node,
@@ -633,3 +639,21 @@ selects H.264 in MP4 for native playback. Cache migration, downloading and optio
 conversion run behind `AssetSourceFactory` on a bounded cancellable worker. The media
 factory receives the resulting file through the same port as a local video; application
 and domain contain no downloader, platform or container-specific branches.
+
+### Clocks and mixed signal types
+
+Tap tempo measures wall-clock intervals. Clip Beat shares the interval estimator and
+anchors its phase in elapsed media seconds. Deck Rate owns speed calculation. An Align
+edge produces one signed jog in media seconds, wrapped to the shortest beat distance.
+The media timeline publishes feedback before control evaluation. This introduces
+frame-level timing uncertainty, and the alignment has no audio latency calibration.
+
+The signal compiler records how many text kernels precede each scalar step in topological
+order. A scalar step with text inputs runs the pending prefix before reading its slots.
+The remaining text steps run at the end of the tick. This supports chains such as Menu →
+Text to Number → Number to Text without a frame delay or a graph walk during playback.
+File slots are resolved during compilation. Menu strings are prepared on edits and shared
+by reference. Cast nodes reuse unchanged text and the timecode formatter used by controls.
+
+Projects can specify a logical control canvas. The desktop adapter fits and centers it in
+the expanded view, then applies user zoom and pan. Control positions remain in project units.

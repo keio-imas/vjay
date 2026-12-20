@@ -38,6 +38,7 @@ static PATTERN: NodeDescriptor = NodeDescriptor {
             wrap: None,
             choices: &[],
         },
+        Parameter::new("Phase (-1 auto)", -1., 1., -1.),
     ],
 };
 
@@ -108,9 +109,12 @@ static OUTPUT: NodeDescriptor = NodeDescriptor {
 
 pub(crate) fn register(registry: &mut NodeRegistry) {
     registry
-        .register(ImageNode {
-            descriptor: &PATTERN,
-            selector: 0.0,
+        .register(super::PhasedImage {
+            image: ImageNode {
+                descriptor: &PATTERN,
+                selector: 0.0,
+            },
+            legacy_count: 3,
         })
         .expect("valid built-in definition");
     registry

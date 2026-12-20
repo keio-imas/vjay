@@ -20,7 +20,8 @@ fn hue_rgb(hue: f32, saturation: f32) -> vec3<f32> {
 
 fn hash(p: vec2<f32>) -> f32 { return fract(sin(dot(p,vec2<f32>(127.1,311.7)))*43758.5453); }
 fn noise(uv:vec2<f32>) -> f32 {
-    let p=uv*u.parameters.x+vec2<f32>(u.viewport_time.z*u.parameters.y,0.0);
+    let phase=select(u.viewport_time.z*u.parameters.y,u.parameters.z,u.parameters.z>=0.0);
+    let p=uv*u.parameters.x+vec2<f32>(phase,0.0);
     let cell=floor(p); let f=fract(p); let s=f*f*(3.0-2.0*f);
     return mix(mix(hash(cell),hash(cell+vec2<f32>(1.0,0.0)),s.x),mix(hash(cell+vec2<f32>(0.0,1.0)),hash(cell+vec2<f32>(1.0)),s.x),s.y);
 }
@@ -92,7 +93,8 @@ fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
         uv.x *= u.viewport_time.x / u.viewport_time.y;
         let angle = radians(u.parameters.z);
         let axis = dot(uv, vec2<f32>(cos(angle), sin(angle)));
-        let wave = 0.5 + 0.5 * sin(6.2831853 * (axis * u.parameters.x + u.viewport_time.z * u.parameters.y));
+        let phase = select(u.viewport_time.z * u.parameters.y,u.parameters.w,u.parameters.w>=0.0);
+        let wave = 0.5 + 0.5 * sin(6.2831853 * (axis * u.parameters.x + phase));
         return vec4<f32>(vec3<f32>(wave), 1.0);
     }
     if mode == 4u { return vec4<f32>(u.parameters.xyz, 1.0); }
@@ -129,10 +131,30 @@ fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
         return vec4<f32>(a.rgb, a.a * smoothstep(u.parameters.x, u.parameters.x + u.parameters.y, luminance));
     }
     if mode == 9u {
-        let gate = select(0.0, 1.0, u.parameters.x == 0.0 || fract(u.viewport_time.z * u.parameters.x) < u.parameters.y);
+        let auto_phase = u.parameters.z < 0.0;
+        let phase = select(u.parameters.z, u.viewport_time.z * u.parameters.x, auto_phase);
+        let gate = select(0.0, 1.0, (auto_phase && u.parameters.x == 0.0) || fract(phase + u.parameters.w) < u.parameters.y);
         return vec4<f32>(a.rgb * gate, a.a);
     }
     let b = textureLoad(image_b, pixel, 0);
+    if mode == 25u {
+        let t = u.parameters.x;
+        if t <= 0.0 { return a; }
+        if t >= 1.0 { return b; }
+        let style = u32(round(u.parameters.y));
+        if style == 0u { return mix(a,b,t); }
+        if style <= 2u {
+            let dip = vec4(vec3(select(0.0,1.0,style == 2u)),1.0);
+            return mix(select(a,b,t >= 0.5),dip,1.0-abs(2.0*t-1.0));
+        }
+        var edge = uv.x;
+        if style == 4u { edge = 1.0-uv.x; }
+        if style == 5u { edge = uv.y; }
+        if style == 6u { edge = length(uv-0.5)*1.41421356; }
+        if style == 7u { edge = hash(floor(position.xy/6.0)); }
+        if style == 8u { edge = fract(uv.y*12.0); }
+        return mix(a,b,smoothstep(edge-0.01,edge+0.01,t*1.02-0.01));
+    }
     if mode == 11u { return blend(a,b); }
     return mix(a,b,u.parameters.x);
 }

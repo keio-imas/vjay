@@ -33,6 +33,23 @@ impl Render for Editor {
         layout.preview_ratio = layout
             .preview_ratio
             .clamp(minimum_ratio, 1.0 - minimum_ratio);
+        if single == Some(View::Controls) || (single.is_none() && show_controls) {
+            self.control_fit = 1.;
+            self.control_offset = Default::default();
+            if let Some([w, h]) = layout.control_canvas {
+                if single.is_some() {
+                    let available = (height - 30.).max(1.);
+                    self.control_fit = ((width - 1.) / w).min(available / h).max(0.01);
+                    self.control_offset = point(
+                        px((width - 1. - self.control_fit * w) * 0.5),
+                        px((available - self.control_fit * h) * 0.5),
+                    );
+                } else {
+                    self.control_fit =
+                        ((main_width * (1. - layout.preview_ratio) - 8.) / w).clamp(0.25, 1.);
+                }
+            }
+        }
         if single.is_none()
             && layout != session.project().workspace
             && let Err(error) = session.set_workspace(layout)

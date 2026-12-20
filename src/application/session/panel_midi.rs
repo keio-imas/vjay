@@ -75,7 +75,7 @@ impl Session {
         if kind == MidiKind::Note && value == 0 {
             return;
         }
-        let Some((id, axis)) = self.panel_midi.learning.take() else {
+        let Some((id, axis)) = self.panel_midi.learning else {
             return;
         };
         let Some(c) = self
@@ -86,7 +86,17 @@ impl Session {
         else {
             return;
         };
+        let wheel = self
+            .project
+            .graph
+            .schema(c.node)
+            .is_ok_and(|s| s.capabilities.encoder_parameter == Some(c.parameter + axis));
+        // Touch-sensitive platters can send a Note just before their first CC.
+        if wheel && kind != MidiKind::Cc {
+            return;
+        }
         let mode = match c.widget {
+            _ if wheel => MidiMode::Relative,
             WidgetKind::Toggle => MidiMode::Toggle,
             WidgetKind::Button => MidiMode::Gate,
             _ if kind == MidiKind::PitchBend => MidiMode::Bipolar,
@@ -147,6 +157,24 @@ impl Session {
                 if self.parameter_driven(node, parameter) {
                     continue;
                 }
+                if let Some(delta) = map.detents(raw) {
+                    if self.schema(node).capabilities.encoder_parameter == Some(parameter) {
+                        if delta != 0 {
+                            self.signals
+                                .events
+                                .push(crate::control_io::ControlEvent::Turn(node, delta));
+                        }
+                        continue;
+                    }
+                    if c.widget == WidgetKind::Menu {
+                        let [lo, hi] = self.control_range(c);
+                        let value = (self.control_value(c).round() + delta as f32).clamp(lo, hi);
+                        if let Err(e) = self.set_parameter(node, parameter, value) {
+                            self.input_status = e;
+                        }
+                        continue;
+                    }
+                }
                 let range = if axis == 0 {
                     self.control_range(c)
                 } else {
@@ -168,6 +196,11 @@ impl Session {
                     .filter(|(frame, _)| *frame == batch)
                     .map_or(current, |(_, v)| v);
                 if let Some(value) = route.state.apply(map, raw, current, range) {
+                    let value = if c.widget == WidgetKind::Menu {
+                        value.round()
+                    } else {
+                        value
+                    };
                     route.pending = Some((batch, value));
                     if let Err(e) = self.set_parameter(node, parameter, value) {
                         self.input_status = e;

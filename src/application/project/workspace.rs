@@ -5,6 +5,14 @@ pub struct WorkspaceLayout {
     pub patch_zoom: f32,
     #[serde(default = "default_zoom")]
     pub control_zoom: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control_canvas: Option<[f32; 2]>,
+    #[serde(default)]
+    pub control_grid: bool,
+    #[serde(default)]
+    pub control_grid_snap: bool,
+    #[serde(default)]
+    pub control_item_snap: bool,
     pub library_width: f32,
     pub inspector_width: f32,
     pub top_height: f32,
@@ -15,6 +23,10 @@ impl Default for WorkspaceLayout {
         Self {
             patch_zoom: 1.0,
             control_zoom: 1.0,
+            control_canvas: None,
+            control_grid: false,
+            control_grid_snap: false,
+            control_item_snap: false,
             library_width: 230.0,
             inspector_width: 280.0,
             top_height: 284.0,
@@ -33,6 +45,9 @@ impl WorkspaceLayout {
         ]
         .iter()
         .all(|v| v.is_finite())
+            && self
+                .control_canvas
+                .is_none_or(|size| size.into_iter().all(|n| (100.0..=20000.0).contains(&n)))
             && (0.25..=4.0).contains(&self.control_zoom)
             && (0.25..=4.0).contains(&self.patch_zoom)
             && (120.0..=600.0).contains(&self.library_width)

@@ -161,6 +161,30 @@ fn control_canvas_zoom_keeps_cursor_fixed_and_scales_drags(cx: &mut TestAppConte
     drag(cx, anchor, anchor + point(px(15.0), px(10.0)));
     let moved = pos(cx);
     assert!((moved.x - initial.x - 30.0).abs() < 0.1 && (moved.y - initial.y - 20.0).abs() < 0.1);
+    for name in [
+        "control-grid",
+        "control-grid-snap",
+        "control-item-snap",
+        "control-item-snap",
+    ] {
+        let at = center(cx, name);
+        cx.simulate_click(at, Modifiers::none());
+    }
+    let settings = layout(&view, cx);
+    assert!(settings.control_grid && settings.control_grid_snap && !settings.control_item_snap);
+    let at = center(cx, "move-0");
+    drag(cx, at, at + point(px(7.), px(9.)));
+    let snapped = pos(cx);
+    assert_eq!(snapped.x % 8., 0.);
+    assert_eq!(snapped.y % 8., 0.);
+    let dimensions =
+        |cx: &VisualTestContext| cx.read(|cx| view.read(cx).session().project().controls[0].size);
+    let before = dimensions(cx);
+    let at = center(cx, "resize-0");
+    drag(cx, at, at + point(px(16.), px(12.)));
+    let after = dimensions(cx);
+    assert_eq!(after.x, ((before.x + 32.) / 8.).round() * 8.);
+    assert_eq!(after.y, ((before.y + 24.) / 8.).round() * 8.);
     let reset = center(cx, "controls-reset");
     cx.simulate_click(reset, Modifiers::none());
     assert_eq!(layout(&view, cx).control_zoom, 1.0);
@@ -340,4 +364,37 @@ fn panel_and_native_fullscreen_are_independent(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(cx.read(|cx| view.read(cx).solo()), None);
     assert!(!cx.update(|w, _| w.is_fullscreen()));
+}
+
+#[gpui::test]
+fn anime_club_fits_the_panel_and_transition_menu_changes_style(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1440.), px(940.)));
+    view.update(cx, |e, cx| {
+        let doc = serde_json::from_str(include_str!("../../../../../sample/anime-club.vjay.json"))
+            .unwrap();
+        e.session_mut().restore(doc).unwrap();
+        e.selection.clear();
+        cx.notify();
+    });
+    let at = center(cx, "full-Controls");
+    cx.simulate_click(at, Modifiers::none());
+    let at = center(cx, "choice-231-0");
+    let fader = center(cx, "move-0");
+    assert!((f32::from(fader.x) - 720.).abs() < 2.);
+    cx.simulate_click(at, Modifiers::none());
+    let wipe = center(cx, "option-3");
+    cx.simulate_click(wipe, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read(|cx| view
+            .read(cx)
+            .session()
+            .project()
+            .graph
+            .node(vjay_domain::graph::NodeId(231))
+            .unwrap()
+            .parameters[0]),
+        3.
+    );
 }

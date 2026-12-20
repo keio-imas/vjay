@@ -111,6 +111,8 @@ pub struct Editor {
     selected_control: Option<u64>,
     control_menu: bool,
     control_pan: Point<Pixels>,
+    control_offset: Point<Pixels>,
+    control_fit: f32,
     insert_menu: Option<insertion::InsertMenu>,
     patch_menu: Option<clipboard::PatchMenu>,
     configuration: Option<configuration::Configuration>,

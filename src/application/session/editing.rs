@@ -178,6 +178,8 @@ impl Session {
         }
         let widget = if self.schema(node).capabilities.momentary_parameter == Some(parameter) {
             WidgetKind::Button
+        } else if self.schema(node).parameters[parameter].has_choices() {
+            WidgetKind::Menu
         } else if parameter == 0 {
             self.descriptor(&record.type_id)
                 .capabilities

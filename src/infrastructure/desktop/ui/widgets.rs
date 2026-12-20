@@ -9,7 +9,7 @@ impl Editor {
         cx: &Context<Self>,
     ) -> gpui::AnyElement {
         let color = controls::color(c);
-        let z = self.session().project().workspace.control_zoom;
+        let z = self.control_scale();
         if let ControlTarget::Property(key) = &c.target {
             let node = c.node;
             let control = c.id;
@@ -50,6 +50,13 @@ impl Editor {
             && !self.session().parameter_driven(node, parameter);
         let id = SharedString::from(format!("widget-{}", c.id));
         match c.widget {
+            WidgetKind::Menu => div()
+                .size_full()
+                .flex()
+                .items_center()
+                .text_color(rgb(color))
+                .child(self.choice_parameter(node, parameter, value, !editable, cx))
+                .into_any_element(),
             WidgetKind::Files => div()
                 .on_mouse_down(
                     MouseButton::Left,
@@ -62,7 +69,7 @@ impl Editor {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(self.collection_list(node, parameter, z, cx))
+                .child(self.collection_list(node, parameter, z, (c.size.y - 96.).max(28.), cx))
                 .child(
                     button(
                         SharedString::from(format!("control-files-dir-{control_id}")),
@@ -168,7 +175,21 @@ impl Editor {
                 .into_any_element(),
             WidgetKind::Toggle | WidgetKind::Button => {
                 let momentary = c.widget == WidgetKind::Button;
-                let active = value > (range[0] + range[1]) * 0.5;
+                // Keep the outgoing press independent from the transport's latched feedback.
+                let feedback = c
+                    .display
+                    .output
+                    .filter(|_| momentary)
+                    .and_then(|i| self.session().signal_value(node, i));
+                let active = feedback.map_or(value > (range[0] + range[1]) * 0.5, |v| v > 0.5);
+                let label = if momentary
+                    && !c.hide_label
+                    && c.display.format == vjay_application::value_display::ValueFormat::Playback
+                {
+                    format!("{label}  {}", self.session().control_readout(c, 0))
+                } else {
+                    label
+                };
                 let ink = if (color >> 16) * 299 + ((color >> 8) & 255) * 587 + (color & 255) * 114
                     > 145000
                 {

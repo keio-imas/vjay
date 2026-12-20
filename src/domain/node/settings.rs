@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NodeSettings {
+    pub nudge_percent: f32,
     pub transport: Option<crate::transport::Bookmark>,
     pub interface: Option<crate::composition::Interface>,
     pub port_version: u32,
@@ -24,6 +25,7 @@ impl Default for NodeSettings {
     fn default() -> Self {
         Self {
             transport: None,
+            nudge_percent: 2.,
             interface: None,
             port_version: 0,
             preview: false,
@@ -44,8 +46,10 @@ pub const DEFAULT_FRAGMENT: &str = "void mainImage(out vec4 color, in vec2 fragC
 
 impl NodeSettings {
     pub fn is_valid(&self) -> bool {
-        self.transport
-            .is_none_or(|b| (0.0..=1.0).contains(&b.cue) && b.asset.is_none_or(|a| a.0 != u64::MAX))
+        (0.0..=20.0).contains(&self.nudge_percent)
+            && self.transport.is_none_or(|b| {
+                (0.0..=1.0).contains(&b.cue) && b.asset.is_none_or(|a| a.0 != u64::MAX)
+            })
             && self.interface.as_ref().is_none_or(|i| i.valid())
             && self.comment.len() <= 16384
             && self.shader_uniforms.as_ref().is_none_or(|u| {

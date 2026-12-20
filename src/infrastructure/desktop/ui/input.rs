@@ -23,7 +23,7 @@ impl Editor {
             cx.notify();
             return;
         }
-        let zoom = self.session().project().workspace.control_zoom;
+        let zoom = self.control_scale();
         match self.drag {
             Some(Drag::MediaNudge(_)) => {}
             Some(Drag::MediaSeek(node, left, width)) => {
@@ -50,43 +50,13 @@ impl Editor {
                     y: start.y + (pointer.y - mouse.y) / zoom,
                 };
             }
-            Some(Drag::Control(id, start, mouse)) => {
-                if let Some(control) = self
-                    .session()
-                    .project()
-                    .controls
-                    .iter()
-                    .find(|c| c.id == id)
-                {
-                    let size = control.size;
-                    self.session_mut().update_control_layout(
-                        id,
-                        Position {
-                            x: (start.x + (pointer.x - mouse.x) / zoom).max(0.0),
-                            y: (start.y + (pointer.y - mouse.y) / zoom).max(0.0),
-                        },
-                        size,
-                    );
-                }
-            }
-            Some(Drag::Resize(id, start, mouse)) => {
-                if let Some(control) = self
-                    .session()
-                    .project()
-                    .controls
-                    .iter()
-                    .find(|c| c.id == id)
-                {
-                    let origin = control.position;
-                    self.session_mut().update_control_layout(
-                        id,
-                        origin,
-                        Position {
-                            x: (start.x + pointer.x - mouse.x).clamp(80.0, 1200.0),
-                            y: (start.y + pointer.y - mouse.y).clamp(70.0, 900.0),
-                        },
-                    );
-                }
+            Some(Drag::Control(id, start, mouse) | Drag::Resize(id, start, mouse)) => {
+                let resize = matches!(self.drag, Some(Drag::Resize(..)));
+                let next = Position {
+                    x: start.x + (pointer.x - mouse.x) / zoom,
+                    y: start.y + (pointer.y - mouse.y) / zoom,
+                };
+                self.layout_control(id, next, resize, event.modifiers.alt);
             }
             Some(Drag::Value(mut drag)) => {
                 let value = drag.update(pointer, event.modifiers);

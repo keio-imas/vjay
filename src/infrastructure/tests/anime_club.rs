@@ -139,6 +139,54 @@ fn two_deck_sample_loads_files_formats_seek_time_and_crossfades_gpu_video() {
     settle(&mut session);
     let blue = session.capture().unwrap().rgba;
     assert!(blue[0] < 15 && blue[2] > 230);
+    let fade = find("CROSSFADE A / B");
+    let style = find("TRANSITION STYLE");
+    for i in 0..9 {
+        session.set_parameter(style, 0, i as f32).unwrap();
+        for (position, channel) in [(0., 0), (1., 2)] {
+            session.set_parameter(fade, 0, position).unwrap();
+            session.render_at(0.).unwrap();
+            assert!(
+                session.capture().unwrap().rgba[channel] > 230,
+                "style {i} endpoint {position}"
+            );
+        }
+    }
+    session.set_parameter(style, 0, 3.).unwrap();
+    session.set_parameter(fade, 0, 0.5).unwrap();
+    settle(&mut session);
+    let wipe = session.capture().unwrap().rgba;
+    assert!(wipe[2] > 230 && wipe[159 * 4] > 230);
+    let logo = find("WATERMARK / OVER");
+    load_folder(
+        &mut session,
+        find("WATERMARK / IMAGE"),
+        &directory.path().join("a/still.png"),
+    );
+    session.set_parameter(logo, 5, 1.).unwrap();
+    settle(&mut session);
+    let frame = session.capture().unwrap().rgba;
+    let green = frame
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[1] > 230)
+        .count();
+    assert!((100..1000).contains(&green), "watermark area {green}");
+    let top_green = |rgba: &[u8]| {
+        rgba[..rgba.len() / 2]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[1] > 230)
+            .count()
+    };
+    assert_eq!(top_green(&frame), 0);
+    session
+        .set_parameter(find("WATERMARK / PAD"), 1, 0.82)
+        .unwrap();
+    settle(&mut session);
+    assert!(top_green(&session.capture().unwrap().rgba) > 100);
     session
         .set_parameter(find("MASTER / BLACKOUT"), 0, 1.0)
         .unwrap();

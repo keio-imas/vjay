@@ -6,7 +6,7 @@ impl Source {
         } else {
             self.rate
                 * (1.0
-                    + 0.02
+                    + self.nudge_fraction
                         * (self.last_commands[5].clamp(0.0, 1.0)
                             - self.last_commands[4].clamp(0.0, 1.0)
                             + self.user_nudge)

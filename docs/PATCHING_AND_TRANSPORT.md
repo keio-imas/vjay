@@ -7,6 +7,7 @@ Media transport now has three separate responsibilities:
 | Component | Responsibility |
 | --- | --- |
 | Video / Loadable Video / URL video | Own the clip playhead, playback range, local Pause state and Cue marker; apply transport requests; publish playback state |
+| Jog Wheel | Sum relative MIDI steps, ±10/100 ms triggers and external corrections in seconds |
 | Deck Rate | Calculate Speed from a manual percentage or BPM ratio, optionally with held Nudge inputs |
 | Seek Control | Publish the user's requested Seek position while displaying the media node's actual Playhead feedback |
 
@@ -42,7 +43,7 @@ expanded graph validates cycles across subpatch boundaries.
 4. Press **Add rate control…** if needed. This explicitly creates Deck Rate and connects
    only Speed. Select Deck Rate to edit Playback rate / Pitch range or BPM ratio.
 5. Adjust rate until the clip's audio and the floor track stop drifting. Use Nudge to
-   correct their phase; the media Inspector's Nudge temporarily changes local speed by ±2%.
+   correct their phase; set the temporary speed change in the media Inspector (default ±2%).
 
 The headphone output is shared with Audio Out as configured in Settings. Rate changes also
 change audio pitch; automatic beat detection and time stretching are not implemented.
@@ -64,11 +65,19 @@ position again performs another seek. You can create and connect these nodes you
 refuses to replace an existing Seek position connection. The same arrangement works through
 subpatch In / Out ports.
 
-### Choose numeric or time display
+### Show playback state on a button
+
+Connect **Feedback Button → Trigger** to **Video → Toggle play**. Connect the
+video's **Playing** and **Ready** outputs back to **State** and **Ready** on the
+button. Pin its Value parameter to a Button. In Value display choose **State**
+as the readout and **Playback** as the format. The light follows actual playback
+even when the transport changes from a keyboard, MIDI or the Inspector.
+
+### Choose a display format
 
 Select a Control Panel item. Its Inspector's **Value display** section provides:
 
-- **Format:** Number or `hh:mm:ss.fff` (hours, minutes, seconds and milliseconds).
+- **Format:** Number, Playback or `hh:mm:ss.fff` (hours, minutes, seconds and milliseconds).
 - **Readout:** the control value, or any scalar output of its bound node.
 - **Total:** an optional scalar output displayed after `/` using the same format.
 
@@ -97,7 +106,7 @@ and subpatches can drive them.
 | --- | --- |
 | Play / Pause / Toggle play | A nonzero transition performs the action; returning to zero rearms it |
 | Jog seconds | A nonzero transition moves relative to the current playhead; positive is forward, negative is backward |
-| Nudge backward / Nudge forward | Hold a value of 1 for a local −2% / +2% speed adjustment; release to 0 |
+| Nudge backward / Nudge forward | Hold a value of 1 for the selected local speed adjustment; release to 0 |
 | Set cue / Recall cue | A nonzero transition stores / recalls the media node's Cue marker |
 | Seek position | Absolute normalized Seek request; applying a new value moves the playhead |
 | Seek | Pulse to reapply an unchanged legacy Seek position |

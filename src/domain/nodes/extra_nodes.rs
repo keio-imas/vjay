@@ -16,6 +16,7 @@ static NOISE: NodeDescriptor = NodeDescriptor {
     parameters: &[
         P::new("Scale", 1.0, 100.0, 12.0),
         P::new("Speed", 0.0, 10.0, 1.0),
+        P::new("Phase (-1 auto)", -1., 1., -1.),
     ],
 };
 

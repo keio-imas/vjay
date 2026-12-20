@@ -10,6 +10,7 @@ use vjay_domain::{
     port::SignalType,
 };
 struct Step {
+    files: Vec<Option<usize>>,
     node: NodeId,
     inputs: Vec<Option<usize>>,
     outputs: Vec<usize>,
@@ -25,6 +26,7 @@ pub(super) struct TextEngine {
     inputs: Vec<Option<Arc<str>>>,
     input_slots: HashMap<(NodeId, usize), usize>,
     scratch: Vec<Arc<str>>,
+    files: Vec<Option<vjay_domain::execution::FileValue>>,
     parameters: Vec<f32>,
 }
 impl TextEngine {
@@ -33,7 +35,10 @@ impl TextEngine {
         graph: &Graph,
         nodes: &dyn NodeFactory,
         parameters: &HashMap<(NodeId, usize), super::ValueRef>,
-    ) -> PortResult<()> {
+        files: &super::files::FileEngine,
+        order: &[usize],
+    ) -> PortResult<Vec<usize>> {
+        let mut before = vec![0; order.len()];
         self.steps.clear();
         self.values.clear();
         self.outputs.clear();
@@ -56,7 +61,8 @@ impl TextEngine {
                 }
             }
         }
-        for index in graph.topological_order().map_err(|e| e.to_string())? {
+        for &index in order {
+            before[index] = self.steps.len();
             let record = &graph.nodes()[index];
             let node = nodes.get(&record.type_id)?;
             let d = graph.schema(record.id).map_err(|e| e.to_string())?;
@@ -104,7 +110,17 @@ impl TextEngine {
                 .resize(self.scratch.len().max(outputs.len()), Arc::from(""));
             self.parameters
                 .resize(self.parameters.len().max(d.parameters.len()), 0.0);
+            let file_slots: Vec<_> = d
+                .inputs
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.signal == SignalType::File)
+                .map(|(p, _)| files.input(record.id, p))
+                .collect();
+            self.files
+                .resize(self.files.len().max(file_slots.len()), None);
             self.steps.push(Step {
+                files: file_slots,
                 node: record.id,
                 inputs,
                 outputs,
@@ -115,10 +131,22 @@ impl TextEngine {
                     .collect(),
             });
         }
-        Ok(())
+        Ok(before)
     }
-    pub fn tick(&mut self, host: &dyn SignalInputs, scalars: &[f32]) {
-        for step in &mut self.steps {
+    pub fn len(&self) -> usize {
+        self.steps.len()
+    }
+    pub fn tick(
+        &mut self,
+        range: std::ops::Range<usize>,
+        host: &dyn SignalInputs,
+        scalars: &[f32],
+        files: &super::files::FileEngine,
+    ) {
+        for step in &mut self.steps[range] {
+            for (file, slot) in self.files.iter_mut().zip(&step.files) {
+                *file = slot.and_then(|i| files.value(i)).cloned();
+            }
             for (target, value) in self.parameters.iter_mut().zip(&step.parameters) {
                 *target = value.read(scalars);
             }
@@ -129,6 +157,7 @@ impl TextEngine {
             output.fill(vjay_domain::execution::empty_text());
             (step.evaluate)(
                 &TextContext {
+                    files: &self.files[..step.files.len()],
                     node: step.node,
                     parameters: &self.parameters[..step.parameters.len()],
                     inputs: &self.inputs[..step.inputs.len()],

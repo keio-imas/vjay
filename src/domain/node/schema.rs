@@ -24,6 +24,8 @@ impl From<&Port> for PortInfo {
 pub struct ParameterInfo {
     pub name: String,
     pub range: Parameter,
+    pub items: Vec<String>,
+    pub items_property: Option<&'static str>,
 }
 #[derive(Clone, Debug)]
 pub struct PropertyInfo {
@@ -34,6 +36,17 @@ pub struct PropertyInfo {
     pub font_picker: bool,
     pub source_picker: Option<&'static str>,
     pub choices: &'static [&'static str],
+}
+impl ParameterInfo {
+    pub fn has_choices(&self) -> bool {
+        !self.items.is_empty() || !self.choices.is_empty()
+    }
+    pub fn menu_label(&self, v: f32) -> Option<&str> {
+        self.items
+            .get((v - self.min).round() as usize)
+            .map(String::as_str)
+            .or_else(|| self.range.choice_label(v))
+    }
 }
 impl Deref for ParameterInfo {
     type Target = Parameter;
@@ -67,6 +80,8 @@ impl NodeSchema {
                 .map(|p| ParameterInfo {
                     name: p.name.into(),
                     range: *p,
+                    items: vec![],
+                    items_property: None,
                 })
                 .collect(),
             properties: Vec::new(),
