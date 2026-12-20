@@ -54,7 +54,7 @@ Rust dependency versions; upstream license files remain authoritative.
 
 MIT License
 
-Copyright (c) 2026 Compeller.ai
+Copyright (c) 2026 Rekka "horizon" IGUMI, keio-imas
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
