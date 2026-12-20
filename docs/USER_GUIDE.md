@@ -15,9 +15,28 @@ Projects store graph wiring, asset references, controls, node positions, panel l
 and patch zoom. Media files remain external references. Use Save As to keep multiple
 sets or variations. A relocated media file can be selected again on its source node.
 
-Drag panel dividers to resize the browser, Inspector, upper panels, and Patch. Perform
-expands the control area. Pan with the wheel or middle-button drag. Cmd / Ctrl + wheel
+Drag panel dividers to resize the browser, Inspector, upper panels, and Patch.
+Choose the connected nodes icon for Patch mode or the four pads for Perform mode.
+Perform expands the control area. Pan with the wheel or middle-button drag. Cmd / Ctrl + wheel
 zooms from 25% to 400% around the cursor; Reset view restores 100% and the origin.
+
+## Panel windows
+
+Use the four-corner button on **Program**, **Control Panel**, **Nodes**, or **Project**
+to fill the current window with that panel. The studio toolbar and panel header hide.
+Move the pointer to the top edge to reveal the header. Click the inward corners
+or press Esc to restore the previous layout. Esc dismisses an open menu or dialog first.
+
+**F11** toggles native fullscreen for the focused studio or detached panel window.
+Panel expansion and native fullscreen are independent. For example, expand Control Panel
+in a window, then press F11 to fill the display. Press F11 again to keep just Control Panel
+in the window, or press Esc to restore the studio layout without leaving native fullscreen.
+
+Use the outward arrow to open a panel in another window. Control Panel, Nodes, and Project share
+the same project and playback clock. Click the inward arrow or close the panel window to
+return it to the studio. Each detached panel can expand independently.
+Program opens the project's main output using the video output settings.
+Window placement and fullscreen state apply only to the current session.
 
 ## Patch editing
 
@@ -42,7 +61,9 @@ Esc, or dropping a reconnect on empty space preserves the original wire. Copy/pa
 selected internal wires, settings, values, and asset references; external wires and control
 assignments are not copied. Text fields retain normal text-editing shortcuts.
 
-Open **Settings** or press **Cmd+,** / **Ctrl+,** to configure audio, video, and new-project defaults.
+Open **Settings** with the sliders icon or **Cmd+,** / **Ctrl+,**.
+Hover over an icon for 350 ms to see its action. To hide these names in all windows,
+choose **General → Icon tooltips → Off** and click **Apply**. The default is **On**.
 
 Ports have distinct types: Image, Value, Audio, Text, and File. Nodes may have multiple
 outputs, and parameters expose scalar input ports. Choose the intended output explicitly.
@@ -64,7 +85,7 @@ without joining Program. A failed optional preview reports its own error.
 
 ## Control Panel
 
-Add Slider, Knob, Toggle, Button, XY pad, Number, Meter, Label, or Files from **+ Add**.
+Add Slider, Knob, Toggle, Button, XY pad, Number, Meter, Label, or Files from the **+** menu.
 This also creates the corresponding unconnected control node. Parameter **Pin**, numeric
 output **Meter**, text output labels, and **Pin Files to Control Panel** provide other bindings.
 
@@ -72,8 +93,18 @@ Select a control title to edit its name, range, widget, and binding in Inspector
 current binding is shown; **Change target** opens a searchable list. XY pad controls two
 adjacent parameters; output meters and labels are read-only.
 
-Drag a title to place a control, drag its corner to resize it, or remove it with ×.
-Controls are user-assigned; the software does not require one fixed performance layout.
+Drag the title or the small top grip to move a control. Drag its lower-right corner
+to resize it. The selected control has a × button for removal. A slider or meter
+becomes vertical when its height exceeds its width.
+
+In Inspector, click the eye icon to show or hide the label without deleting the name.
+Choose a swatch or click the hex value to enter a custom six-digit RGB color.
+Each control saves its appearance with the project.
+
+Click the open padlock to hide editing handles and use the full pad surface during a set.
+Click the closed padlock to resume arranging controls. For a dedicated controller display,
+open **Control Panel** with the outward arrow, move it to the desired monitor, and click its
+four-corner button.
 
 ## Multiple output windows
 
@@ -183,6 +214,34 @@ Connect Button **Trigger** → Attack / Release **Gate** → Multiply **A** → 
 roughly 5-degree rotation returning to zero. Rotation units are degrees. Button Gate
 instead holds the attack while pressed. Zero attack/release makes that direction immediate.
 
+## Control Panel MIDI Learn
+
+1. Unlock the Control Panel and select a Slider, Knob, Number, Button, Toggle or XY Pad.
+2. In Inspector, click **MIDI → Learn** and move a hardware control. Learn X and Y
+   separately. Learning starts MIDI reception and captures the device, channel and
+   message. A note release cannot start a mapping.
+3. Select a mode. Click the channel row to edit channel (0 for any), number and
+   input limits. Use number 0 for pitch bend and channel pressure.
+   **Edit value range** sets the destination range. **All devices** removes the
+   source filter. Learn again to capture a specific device or click **Clear**.
+4. Save the project. Mappings work while locked and apply to the current patch's
+   Control Panel. Wired parameters remain read-only. MIDI In nodes can receive
+   the same messages independently.
+
+| Mode | Behavior |
+| --- | --- |
+| Unipolar | Scale CC, velocity or pressure linearly into the destination range. |
+| Bipolar | Map CC 64 or pitch bend 8192 to zero for ranges spanning zero, otherwise to the midpoint. Use a range of −1 to 1 for signed output. |
+| Gate | Hold the high value until note release or a CC below the midpoint. |
+| Toggle | Switch once per rising edge. |
+| 2’s comp | Relative CC with 1 for up and 127 for down. |
+| Offset 64 | Relative CC with 65 for up and 63 for down. |
+| Sign bit | Relative CC with 1 for up and 65 for down. |
+
+**Invert** reverses direction. **Pickup** waits for an absolute controller to reach
+or cross the current value, including after a mouse edit. Pitch bend uses 14 bits.
+Channel and polyphonic pressure use 7 bits.
+
 ## Keyboard, MIDI, OSC, and Link
 
 - **Keyboard:** set a key name such as `space` or `a`; connect Gate / Trigger. Focused text
@@ -192,9 +251,15 @@ instead holds the attack while pressed. Zero attack/release makes that direction
   messages, CC, Note, Velocity, and Gate. Note -1 follows the last note. Channel and mappings
   can also be entered directly. macOS/Linux expose the virtual destination `VJAY MIDI In`.
   Refresh inputs detects new devices; the upper Inputs bar can start/stop MIDI globally.
-- **OSC in:** enable reception in the upper Inputs bar. Default bind is `0.0.0.0:9000`;
-  OSC address changes the IP/port. Set the node's message address. The first numeric value
-  feeds Value / Trigger, including bundles. OSC sending is not implemented.
+- **OSC in** accepts UDP messages and bundles. Click **Start OSC & learn** to
+  capture the next numeric argument. The default endpoint is `0.0.0.0:9000`.
+  Click the UDP row to change the shared endpoint. Filter incoming addresses and
+  click a live row to select it, or edit the address and **Arg** manually.
+  For an XY message, use two OSC in nodes with the same address and arguments 0 and 1.
+  Value holds the latest number. Trigger pulses on frames receiving that argument.
+  Numeric and Boolean arguments at indices 0–31 retain their original positions.
+  The browser holds up to 4096 channels per endpoint. Restart reception to clear it.
+  OSC sending is not implemented.
 - **Tap tempo:** use its node action, Tap input, or toolbar Tap to estimate BPM and output
   Beat / Phase / BPM. Keyboard and MIDI can drive Tap.
 - **Ableton Link:** Enabled joins a session. Outputs include BPM, Beat, Phase, Pulse, Peers,
@@ -363,8 +428,9 @@ Meter button to show its value in the Control Panel.
 Null passes scalar values and trigger pulses unchanged, without scaling, clamping or
 a frame of delay. An unconnected input outputs 0. Chains of Null nodes resolve directly
 to the producer's value cell during compilation, adding no per-frame copy or calculation.
-This node handles a single numeric signal; it does not provide TouchDesigner's CHOP
-channel bundles or cook controls. Texture, audio, text and file routing are separate types.
+For other cable types, use **Null Image**, **Null Audio**, **Null Text** or **Null File**.
+Each forwards one matching input to all connected consumers. Null Image supports
+preview. An unconnected typed link acts like a disconnected cable.
 
 ### ASCII Art
 

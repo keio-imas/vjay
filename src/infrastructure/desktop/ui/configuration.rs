@@ -9,9 +9,12 @@ pub(super) enum Target {
     Comment(NodeId),
     Key(NodeId),
     Osc(NodeId),
+    OscArgument(NodeId),
     NodeLabel(NodeId),
     ControlLabel(u64),
+    ControlColor(u64),
     ControlRange(u64),
+    MidiMap(u64, usize),
     Number(NodeId, usize),
     Property(NodeId, String),
 }
@@ -22,9 +25,13 @@ pub(super) struct Configuration {
 }
 impl Editor {
     pub(super) fn text_editing(&self, window: &Window, cx: &Context<Self>) -> bool {
-        self.palette
+        self.osc_filter
             .as_ref()
-            .is_some_and(|p| p.search.read(cx).focus.is_focused(window))
+            .is_some_and(|field| field.read(cx).focus.is_focused(window))
+            || self
+                .palette
+                .as_ref()
+                .is_some_and(|p| p.search.read(cx).focus.is_focused(window))
             || self
                 .insert_menu
                 .as_ref()
@@ -88,6 +95,13 @@ impl Editor {
                 .node(id)
                 .map(|n| n.settings.key.clone())
                 .unwrap_or_default(),
+            Target::OscArgument(id) => self
+                .session()
+                .project()
+                .graph
+                .node(id)
+                .map(|n| n.settings.osc_argument.to_string())
+                .unwrap_or_default(),
             Target::Osc(id) => self
                 .session()
                 .project()
@@ -110,6 +124,14 @@ impl Editor {
                     ..Default::default()
                 })
                 .to_string(),
+            Target::ControlColor(id) => self
+                .session()
+                .project()
+                .controls
+                .iter()
+                .find(|c| c.id == id)
+                .map(|c| format!("#{:06X}", super::controls::color(c)))
+                .unwrap_or_default(),
             Target::ControlLabel(id) => self
                 .session()
                 .project()
@@ -117,6 +139,23 @@ impl Editor {
                 .iter()
                 .find(|c| c.id == id)
                 .map(|c| c.label.clone())
+                .unwrap_or_default(),
+            Target::MidiMap(id, axis) => self
+                .session()
+                .project()
+                .controls
+                .iter()
+                .find(|c| c.id == id)
+                .and_then(|c| c.midi[axis].as_ref())
+                .map(|m| {
+                    format!(
+                        "{}, {}, {}, {}",
+                        m.channel.map_or(0, |v| v + 1),
+                        m.number,
+                        m.input[0],
+                        m.input[1]
+                    )
+                })
                 .unwrap_or_default(),
             Target::ControlRange(id) => self
                 .session()
@@ -208,7 +247,25 @@ impl Editor {
                 p,
                 text.trim().parse().map_err(|_| "Enter a finite number")?,
             ),
-            Target::Shader(id) | Target::Key(id) | Target::Osc(id) | Target::NodeLabel(id) => {
+            Target::OscArgument(id) | Target::Osc(id) => {
+                let settings = &self
+                    .session()
+                    .project()
+                    .graph
+                    .node(id)
+                    .map_err(|e| e.to_string())?
+                    .settings;
+                let (addr, arg) = if matches!(target, Target::OscArgument(_)) {
+                    (
+                        settings.osc_address.clone(),
+                        text.trim().parse().map_err(|_| "Enter argument 0–31")?,
+                    )
+                } else {
+                    (text.trim().to_string(), settings.osc_argument)
+                };
+                self.session_mut().select_osc(id, addr, arg)
+            }
+            Target::Shader(id) | Target::Key(id) | Target::NodeLabel(id) => {
                 let mut settings = self
                     .session()
                     .project()
@@ -220,17 +277,14 @@ impl Editor {
                 match target {
                     Target::Shader(_) => settings.shader = text,
                     Target::Key(_) => settings.key = text.trim().to_lowercase(),
-                    Target::Osc(_) => {
-                        if !text.starts_with('/') {
-                            return Err("OSC addresses start with /".into());
-                        }
-                        settings.osc_address = text;
-                    }
                     _ => settings.label = text,
                 }
                 self.session_mut().set_settings(id, settings)
             }
-            Target::ControlLabel(id) | Target::ControlRange(id) => {
+            Target::MidiMap(id, _)
+            | Target::ControlLabel(id)
+            | Target::ControlRange(id)
+            | Target::ControlColor(id) => {
                 let mut binding = self
                     .session()
                     .project()
@@ -239,8 +293,36 @@ impl Editor {
                     .find(|c| c.id == id)
                     .cloned()
                     .ok_or("Control no longer exists")?;
-                if matches!(target, Target::ControlLabel(_)) {
+                if let Target::MidiMap(_, axis) = target {
+                    let values = text
+                        .split(',')
+                        .map(|v| v.trim().parse::<u16>())
+                        .collect::<Result<Vec<_>, _>>()
+                        .map_err(|_| "Enter four integers")?;
+                    let &[channel, number, min, max] = values.as_slice() else {
+                        return Err("Enter channel, number, min, max".into());
+                    };
+                    let m = binding.midi[axis].as_mut().ok_or("Learn a control first")?;
+                    m.channel = u8::try_from(channel)
+                        .map_err(|_| "Invalid channel")?
+                        .checked_sub(1);
+                    m.number = u8::try_from(number).map_err(|_| "Invalid number")?;
+                    m.input = [min, max];
+                    if !m.valid() {
+                        return Err(format!(
+                            "Channel 0–16, number 0–127 (0 for bend or pressure), min < max within 0–{}",
+                            m.kind.max_value()
+                        ));
+                    }
+                } else if matches!(target, Target::ControlLabel(_)) {
                     binding.label = text;
+                } else if matches!(target, Target::ControlColor(_)) {
+                    let hex = text.trim().strip_prefix('#').unwrap_or(text.trim());
+                    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        return Err("Enter six hex digits, e.g. #00D9FF".into());
+                    }
+                    binding.color =
+                        Some(u32::from_str_radix(hex, 16).map_err(|_| "Invalid color")?);
                 } else {
                     let (a, b) = text.split_once(',').ok_or("Enter minimum, maximum")?;
                     binding.range = Some([
@@ -266,8 +348,11 @@ impl Editor {
             Target::Uniform(_, _) => "Uniform · name, minimum, maximum, default",
             Target::Comment(_) => "Comment / Label",
             Target::Key(_) => "Keyboard key",
+            Target::OscArgument(_) => "OSC argument index · 0–31",
             Target::Osc(_) => "OSC address",
             Target::NodeLabel(_) | Target::ControlLabel(_) => "Label",
+            Target::ControlColor(_) => "Color · #RRGGBB",
+            Target::MidiMap(_, _) => "Channel (0 = any), number, input min, input max",
             Target::ControlRange(_) => "Control range · minimum, maximum",
             Target::Number(_, _) => "Value",
             Target::Property(_, _) => "Node setting",

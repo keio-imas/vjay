@@ -104,3 +104,46 @@ fn native_midi_receives_a_virtual_source() {
 
 #[cfg(unix)]
 mod session;
+
+#[test]
+fn expressive_midi_and_osc_argument_positions() {
+    assert!(matches!(
+        decode_midi(&[0xe2, 0, 64]),
+        Some(ControlEvent::Midi {
+            channel: 2,
+            message: MidiMessage::PitchBend(8192)
+        })
+    ));
+    assert!(matches!(
+        decode_midi(&[0xd0, 37]),
+        Some(ControlEvent::Midi {
+            message: MidiMessage::ChannelPressure(37),
+            ..
+        })
+    ));
+    assert!(matches!(
+        decode_midi(&[0xa1, 52, 80]),
+        Some(ControlEvent::Midi {
+            message: MidiMessage::PolyPressure {
+                note: 52,
+                value: 80
+            },
+            ..
+        })
+    ));
+    let mut events = Vec::new();
+    decode_osc(
+        rosc::OscPacket::Message(rosc::OscMessage {
+            addr: "/xy".into(),
+            args: vec![
+                rosc::OscType::Float(0.5),
+                rosc::OscType::String("label".into()),
+                rosc::OscType::Bool(true),
+            ],
+        }),
+        &mut events,
+        0,
+    );
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[1].osc(), Some(("/xy", 2, 1.)));
+}

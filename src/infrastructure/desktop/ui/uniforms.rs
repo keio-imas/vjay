@@ -33,17 +33,21 @@ impl Editor {
                         )),
                     )
                     .child(
-                        button(SharedString::from(format!("remove-uniform-{index}")), "×")
-                            .px_1()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let result =
-                                    this.session().shader_uniforms(id).and_then(|mut uniforms| {
-                                        uniforms.remove(index);
-                                        this.session_mut().set_shader_uniforms(id, uniforms)
-                                    });
-                                this.apply(result);
-                                cx.notify();
-                            })),
+                        self.icon(
+                            format!("remove-uniform-{index}"),
+                            Icon::Close,
+                            "Remove uniform",
+                            false,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let result =
+                                this.session().shader_uniforms(id).and_then(|mut uniforms| {
+                                    uniforms.remove(index);
+                                    this.session_mut().set_shader_uniforms(id, uniforms)
+                                });
+                            this.apply(result);
+                            cx.notify();
+                        })),
                     )
             }))
             .child(

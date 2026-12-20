@@ -2,6 +2,13 @@ use super::*;
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let floating = View::detached(window, cx);
+        let single = floating.or(self.solo());
+        let show_patch = single.map_or(
+            !self.perform && !self.detached.contains(&View::Project),
+            |v| v == View::Project,
+        );
+        let show_controls = !self.detached.contains(&View::Controls);
         let Some(session) = self.session.as_mut() else {
             return div()
                 .size_full()
@@ -26,7 +33,8 @@ impl Render for Editor {
         layout.preview_ratio = layout
             .preview_ratio
             .clamp(minimum_ratio, 1.0 - minimum_ratio);
-        if layout != session.project().workspace
+        if single.is_none()
+            && layout != session.project().workspace
             && let Err(error) = session.set_workspace(layout)
         {
             self.message = error;
@@ -39,9 +47,14 @@ impl Render for Editor {
             .or(session.media_status())
             .unwrap_or("")
             .to_owned();
-        if let Some(preview) = &self.preview {
+        let owns_nodes = if self.detached.contains(&View::Project) {
+            floating == Some(View::Project)
+        } else {
+            floating.is_none()
+        };
+        if owns_nodes && let Some(preview) = &self.preview {
             preview.borrow_mut().set_nodes_hidden(
-                self.perform
+                !show_patch
                     || self.settings.is_some()
                     || self.configuration.is_some()
                     || self.insert_menu.is_some()
@@ -54,8 +67,13 @@ impl Render for Editor {
                     || self.font_picker.is_some(),
             );
             preview.borrow_mut().begin_nodes_frame();
+        }
+        if floating.is_none()
+            && let Some(preview) = &self.preview
+        {
             preview.borrow_mut().set_hidden(
-                self.settings.is_some()
+                single.is_some_and(|v| v != View::Program)
+                    || self.settings.is_some()
                     || self.configuration.is_some()
                     || self.palette.is_some()
                     || self.binding_picker.is_some()
@@ -63,7 +81,11 @@ impl Render for Editor {
                     || session.plan().is_some_and(|p| !p.program_active),
             );
         }
-        let node_previews = self.preview.clone();
+        let node_previews = if owns_nodes {
+            self.preview.clone()
+        } else {
+            None
+        };
         div()
             .id("studio")
             .relative()
@@ -133,53 +155,76 @@ impl Render for Editor {
                     cx.notify();
                 }
             }))
-            .child(self.toolbar(cx))
-            .child(self.input_sources(cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.library(cx))
-                    .child(self.splitter("library-divider", Panel::Library, cx))
+            .map(|root| match single {
+                Some(View::Program) => root.child(self.preview_element(cx)),
+                Some(View::Controls) => root.child(self.deck(cx)),
+                Some(View::Nodes) => root.child(self.library(cx)),
+                Some(View::Project) => root.child(self.patch(cx)),
+                None => root
+                    .child(self.toolbar(cx))
+                    .child(self.input_sources(cx))
                     .child(
                         div()
                             .flex()
-                            .flex_col()
                             .flex_1()
-                            .min_w_0()
+                            .min_h_0()
+                            .when(!self.detached.contains(&View::Nodes), |e| {
+                                e.child(self.library(cx)).child(self.splitter(
+                                    "library-divider",
+                                    Panel::Library,
+                                    cx,
+                                ))
+                            })
                             .child(
                                 div()
                                     .flex()
-                                    .h(px(layout
-                                        .top_height
-                                        .min(f32::from(window.viewport_size().height) - 260.0)
-                                        .max(140.0)))
-                                    .border_b_1()
-                                    .border_color(rgb(BORDER))
-                                    .when(self.perform, |element| element.flex_1())
-                                    .child(self.preview_element(cx))
-                                    .child(self.splitter("preview-divider", Panel::Preview, cx))
-                                    .child(self.deck(cx)),
+                                    .flex_col()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .h(px(layout
+                                                .top_height
+                                                .min(
+                                                    f32::from(window.viewport_size().height)
+                                                        - 260.0,
+                                                )
+                                                .max(140.0)))
+                                            .border_b_1()
+                                            .border_color(rgb(BORDER))
+                                            .when(!show_patch, |element| element.flex_1())
+                                            .child(self.preview_element(cx))
+                                            .when(show_controls, |e| {
+                                                e.child(self.splitter(
+                                                    "preview-divider",
+                                                    Panel::Preview,
+                                                    cx,
+                                                ))
+                                                .child(self.deck(cx))
+                                            }),
+                                    )
+                                    .when(show_patch, |element| {
+                                        element
+                                            .child(self.splitter("patch-divider", Panel::Top, cx))
+                                            .child(self.patch(cx))
+                                    }),
                             )
-                            .when(!self.perform, |element| {
-                                element
-                                    .child(self.splitter("patch-divider", Panel::Top, cx))
-                                    .child(self.patch(cx))
-                            }),
+                            .child(self.splitter("inspector-divider", Panel::Inspector, cx))
+                            .child(self.inspector(cx)),
                     )
-                    .child(self.splitter("inspector-divider", Panel::Inspector, cx))
-                    .child(self.inspector(cx)),
-            )
-            .child(self.status_bar(status, cx))
-            .children(self.insert_popup(cx, width, height))
-            .children(self.patch_popup(cx, width, height))
-            .children(self.palette_popup(cx, width, height))
-            .children(self.parameter_popup(cx, width, height))
-            .children(self.binding_popup(cx, width, height))
-            .children(self.font_popup(cx, width, height))
-            .children(self.configuration_popup(cx, width, height))
-            .children(self.settings_popup(cx, width, height))
+                    .child(self.status_bar(status, cx)),
+            })
+            .when(self.detached.is_empty() || window.is_window_active(), |e| {
+                e.children(self.insert_popup(cx, width, height))
+                    .children(self.patch_popup(cx, width, height))
+                    .children(self.palette_popup(cx, width, height))
+                    .children(self.parameter_popup(cx, width, height))
+                    .children(self.binding_popup(cx, width, height))
+                    .children(self.font_popup(cx, width, height))
+                    .children(self.configuration_popup(cx, width, height))
+                    .children(self.settings_popup(cx, width, height))
+            })
             .child(
                 canvas(
                     |_, _, _| (),

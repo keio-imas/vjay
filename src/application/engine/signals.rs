@@ -99,6 +99,16 @@ impl SignalEngine {
     pub fn triggered(&self, node: NodeId) -> bool {
         self.input.triggers.contains(&node)
     }
+    pub fn osc_channels(&self) -> impl Iterator<Item = (&str, u8, f32)> {
+        self.input.osc.iter().flat_map(|(addr, args)| {
+            args.iter()
+                .map(move |&(index, value, _)| (addr.as_str(), index, value))
+        })
+    }
+    pub fn clear_osc(&mut self) {
+        self.input.osc.clear();
+        self.input.channels = 0;
+    }
     pub fn clear_midi(&mut self) {
         self.input.midi = Default::default();
         self.input.sources.clear();

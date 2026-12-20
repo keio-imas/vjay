@@ -48,6 +48,13 @@ impl Editor {
         })
         .detach();
         editor.search = Some(search);
+        let filter = cx.new(|cx| text_field::TextField::new(String::new(), false, cx));
+        cx.observe(&filter, |this, _, cx| {
+            this.osc_page = 0;
+            cx.notify();
+        })
+        .detach();
+        editor.osc_filter = Some(filter);
         editor.playback = Some(cx.spawn(async move |entity, cx| {
             let origin = std::time::Instant::now();
             let mut pacing = vjay_application::engine::frame_pacing::FramePacer::default();
@@ -103,6 +110,10 @@ impl Editor {
             node_move: None,
             drag: None,
             perform: false,
+            detached: Vec::new(),
+            expanded: Vec::new(),
+            revealed_header: None,
+            controls_locked: false,
             zoom: 1.0,
             pan: Position { x: 0.0, y: 0.0 },
             cable: None,
@@ -117,6 +128,8 @@ impl Editor {
                     height: 540,
                 },
             )),
+            osc_page: 0,
+            osc_filter: None,
             search: None,
             category: None,
             category_menu: false,

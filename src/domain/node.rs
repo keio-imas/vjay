@@ -118,6 +118,10 @@ impl NodeDescriptor {
 /// Edit-time lowering. The frame loop uses prepared data and scalar kernels;
 /// it never calls the node trait or traverses the editable graph.
 pub trait Node: Send + Sync {
+    /// A single input forwarded to an identical output without processing.
+    fn transparent_link(&self) -> bool {
+        false
+    }
     fn composite(&self) -> bool {
         false
     }

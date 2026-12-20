@@ -111,7 +111,7 @@ pub trait SignalInputs {
         controller: usize,
         note: Option<usize>,
     ) -> [f32; 4];
-    fn osc(&self, address: &str) -> [f32; 2];
+    fn osc(&self, address: &str, argument: u8) -> [f32; 2];
     fn external(&self, channel: &str, output: usize) -> f32;
 }
 pub struct ScalarContext<'a> {

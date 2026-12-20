@@ -30,14 +30,17 @@ impl Editor {
                     .items_center()
                     .gap_1()
                     .child(
-                        button("deck-play", if rate > 0.0 { "Pause" } else { "Play" })
-                            .debug_selector(|| "deck-play".into())
-                            .bg(rgb(ELEVATED))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let r = this.session_mut().toggle_clip_playback(video);
-                                this.apply(r);
-                                cx.notify();
-                            })),
+                        self.icon(
+                            "deck-play",
+                            if rate > 0. { Icon::Pause } else { Icon::Play },
+                            if rate > 0. { "Pause clip" } else { "Play clip" },
+                            false,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let r = this.session_mut().toggle_clip_playback(video);
+                            this.apply(r);
+                            cx.notify();
+                        })),
                     )
                     .child(
                         button("deck-mark", "Set cue")

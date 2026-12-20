@@ -170,7 +170,7 @@ impl Settings {
                     .collect()
             }
             "fullscreen" => named(&[("false", "Windowed"), ("true", "Fullscreen")]),
-            "vsync" => named(&[("true", "On"), ("false", "Off")]),
+            "vsync" | "icon_tooltips" => named(&[("true", "On"), ("false", "Off")]),
             _ => vec![],
         }
     }

@@ -251,6 +251,15 @@ impl MacOutputFactory {
     }
 }
 impl crate::platform::OutputFactory for MacOutputFactory {
+    fn project_window(&self, window: Option<&gpui::Window>) -> PortResult<()> {
+        let factory = if let Some(window) = window {
+            let factory = MacNodePreviewFactory::new(window, self.context.clone())?;
+            Some(Box::new(factory) as Box<dyn crate::gpu::presentation::NodePreviewFactory>)
+        } else {
+            None
+        };
+        self.group.borrow_mut().set_project_host(factory)
+    }
     fn create(
         &self,
         window: &Window,

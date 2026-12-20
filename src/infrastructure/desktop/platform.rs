@@ -16,6 +16,8 @@ pub struct DesktopRuntime {
     pub outputs: Option<Rc<dyn OutputFactory>>,
 }
 pub trait OutputFactory {
+    fn project_window(&self, window: Option<&Window>) -> PortResult<()>;
+
     fn create(
         &self,
         window: &Window,

@@ -247,6 +247,7 @@ impl Session {
             project: Box::new(child),
         });
         self.project = parent;
+        self.panel_midi = Default::default();
         self.next_node_id = next;
         self.invalidate(true);
         Ok(instance)

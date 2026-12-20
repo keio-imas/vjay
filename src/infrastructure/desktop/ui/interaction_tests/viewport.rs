@@ -203,3 +203,141 @@ fn control_canvas_edits_each_deck_url_directly(cx: &mut TestAppContext) {
         );
     });
 }
+
+#[gpui::test]
+fn solo_panel_restores_layout_and_escape(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1600.), px(960.)));
+    let before = layout(&view, cx);
+    for (key, mode) in [
+        ("full-Controls", View::Controls),
+        ("full-Project", View::Project),
+        ("full-Nodes", View::Nodes),
+        ("full-Program", View::Program),
+    ] {
+        let at = center(cx, key);
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+        assert_eq!(cx.read(|cx| view.read(cx).solo()), Some(mode));
+        assert!(!cx.update(|window, _| window.is_fullscreen()));
+        assert!(cx.debug_bounds("settings").is_none());
+        assert!(cx.read(|cx| view.read(cx).panel_header_hidden(mode)));
+        assert_eq!(
+            cx.debug_bounds("patch-canvas").is_some(),
+            mode == View::Project
+        );
+        assert_eq!(
+            cx.debug_bounds("performance-canvas").is_some(),
+            mode == View::Controls
+        );
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert_eq!(cx.read(|cx| view.read(cx).solo()), None);
+        assert_eq!(before, layout(&view, cx));
+    }
+}
+
+#[gpui::test]
+fn floating_panel_shares_session_and_redocks(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1600.), px(960.)));
+    for (key, full, selector) in [
+        ("pop-Controls", "full-Controls", "performance-canvas"),
+        ("pop-Nodes", "full-Nodes", "node-results"),
+        ("pop-Project", "full-Project", "patch-canvas"),
+    ] {
+        let at = center(cx, key);
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+        let windows = cx.windows();
+        assert_eq!(windows.len(), 2);
+        let handle = windows
+            .into_iter()
+            .find(|w| w.root_entity_type_name().ends_with("PanelWindow"))
+            .unwrap();
+        let mut floating = VisualTestContext::from_window(handle, cx);
+        center(&mut floating, selector);
+        assert!(cx.debug_bounds(selector).is_none());
+        if key == "pop-Controls" {
+            let at = center(&mut floating, "lock-controls");
+            floating.simulate_click(at, Modifiers::none());
+            floating.run_until_parked();
+            assert!(cx.read(|cx| view.read(cx).controls_locked));
+        }
+        let at = center(&mut floating, full);
+        floating.simulate_click(at, Modifiers::none());
+        floating.run_until_parked();
+        assert!(!floating.update(|window, _| window.is_fullscreen()));
+        assert_eq!(cx.read(|cx| view.read(cx).solo()), None);
+        center(cx, "settings");
+        center(&mut floating, selector);
+        floating.simulate_keystrokes("escape");
+        floating.run_until_parked();
+        let at = center(&mut floating, key);
+        floating.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+        center(cx, selector);
+        assert!(cx.read(|cx| view.read(cx).detached.is_empty()));
+    }
+}
+
+#[gpui::test]
+fn control_appearance_roundtrips_and_lock_keeps_performance_controls(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1600.), px(960.)));
+    view.update(cx, |this, cx| {
+        this.selection.clear();
+        this.selected_control = Some(0);
+        cx.notify();
+    });
+    for key in ["toggle-label", "control-color-4", "lock-controls"] {
+        let at = center(cx, key);
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+    }
+    center(cx, "widget-0");
+    assert!(cx.debug_bounds("move-0").is_none());
+    assert!(cx.debug_bounds("label-0").is_none());
+    view.update(cx, |this, _| {
+        let json = serde_json::to_string(&this.session().project().document()).unwrap();
+        this.session_mut()
+            .restore(serde_json::from_str(&json).unwrap())
+            .unwrap();
+        let binding = &this.session().project().controls[0];
+        assert_eq!(binding.color, Some(0xff615c));
+        assert!(binding.hide_label);
+    });
+}
+
+#[gpui::test]
+fn panel_and_native_fullscreen_are_independent(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1440.), px(940.)));
+    cx.simulate_keystrokes("f11");
+    assert!(cx.update(|w, _| w.is_fullscreen()));
+    let at = center(cx, "full-Controls");
+    cx.simulate_click(at, Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.update(|w, _| w.is_fullscreen()));
+    assert_eq!(
+        cx.debug_bounds("performance-canvas").unwrap().origin.y,
+        px(0.)
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.update(|w, _| w.is_fullscreen()));
+    assert_eq!(cx.read(|cx| view.read(cx).solo()), None);
+    let at = center(cx, "full-Controls");
+    cx.simulate_click(at, Modifiers::none());
+    cx.simulate_keystrokes("f11");
+    cx.run_until_parked();
+    assert!(!cx.update(|w, _| w.is_fullscreen()));
+    assert_eq!(cx.read(|cx| view.read(cx).solo()), Some(View::Controls));
+    cx.simulate_mouse_move(point(px(200.), px(1.)), None, Modifiers::none());
+    cx.run_until_parked();
+    let at = center(cx, "full-Controls");
+    cx.simulate_click(at, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(cx.read(|cx| view.read(cx).solo()), None);
+    assert!(!cx.update(|w, _| w.is_fullscreen()));
+}

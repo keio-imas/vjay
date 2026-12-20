@@ -98,11 +98,19 @@ impl ControlIo for NativeControlIo {
     }
 }
 pub fn decode_midi(bytes: &[u8]) -> Option<ControlEvent> {
-    if bytes.len() < 3 {
+    if bytes.len() < 2 || (bytes[0] & 0xf0 != 0xd0 && bytes.len() < 3) {
         return None;
     }
     let channel = bytes[0] & 0x0f;
     let message = match bytes[0] & 0xf0 {
+        0xe0 => {
+            MidiMessage::PitchBend(u16::from(bytes[1] & 127) | (u16::from(bytes[2] & 127) << 7))
+        }
+        0xd0 => MidiMessage::ChannelPressure(bytes[1].min(127)),
+        0xa0 => MidiMessage::PolyPressure {
+            note: bytes[1].min(127),
+            value: bytes[2].min(127),
+        },
         0xb0 => MidiMessage::Cc {
             controller: bytes[1].min(127),
             value: bytes[2].min(127),
@@ -125,19 +133,30 @@ fn decode_osc(packet: rosc::OscPacket, events: &mut Vec<ControlEvent>, depth: us
     }
     match packet {
         rosc::OscPacket::Message(message) => {
-            let value = message.args.first().and_then(|arg| match arg {
-                rosc::OscType::Float(v) => Some(*v),
-                rosc::OscType::Double(v) => Some(*v as f32),
-                rosc::OscType::Int(v) => Some(*v as f32),
-                rosc::OscType::Long(v) => Some(*v as f32),
-                rosc::OscType::Bool(v) => Some(f32::from(*v)),
-                _ => None,
-            });
-            if let Some(value) = value.filter(|v| v.is_finite()) {
-                events.push(ControlEvent::Osc {
-                    address: message.addr,
-                    value,
-                });
+            for (index, arg) in message.args.iter().take(32).enumerate() {
+                if events.len() >= 4096 {
+                    break;
+                }
+                let value = match arg {
+                    rosc::OscType::Float(v) => Some(*v),
+                    rosc::OscType::Double(v) => Some(*v as f32),
+                    rosc::OscType::Int(v) => Some(*v as f32),
+                    rosc::OscType::Long(v) => Some(*v as f32),
+                    rosc::OscType::Bool(v) => Some(f32::from(*v)),
+                    _ => None,
+                };
+                if let Some(value) = value.filter(|v| v.is_finite()) {
+                    let address = message.addr.clone();
+                    events.push(if index == 0 {
+                        ControlEvent::Osc { address, value }
+                    } else {
+                        ControlEvent::OscArgument {
+                            address,
+                            argument: index as u8,
+                            value,
+                        }
+                    });
+                }
             }
         }
         rosc::OscPacket::Bundle(bundle) => {

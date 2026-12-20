@@ -73,6 +73,15 @@ fn live_preview_limits_do_not_throttle_outputs_or_other_preview_roles() {
     let previews = [(NodeId(1), view.clone()), (NodeId(2), view.clone())];
     group.prepare_nodes(&device, &previews).unwrap();
     group
+        .set_project_host(Some(Box::new(Factory(
+            instance.clone(),
+            Rc::new(Cell::new(0)),
+        ))))
+        .unwrap();
+    assert_eq!(group.nodes.len(), 2);
+    group.set_project_host(None).unwrap();
+    assert_eq!(group.nodes.len(), 2);
+    group
         .prepare_outputs(&device, &[(NodeId(3), view.clone())])
         .unwrap();
     let output: Rc<RefCell<dyn GpuPresentation>> = Rc::new(RefCell::new(Counter {

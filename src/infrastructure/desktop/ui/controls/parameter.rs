@@ -50,15 +50,20 @@ impl Editor {
                         }))
                         .when(!pinned, |e| {
                             e.child(
-                                button(SharedString::from(format!("pin-{}-{index}", id.0)), "+")
-                                    .px_1()
-                                    .text_xs()
-                                    .text_color(rgb(MUTED))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                self.icon(
+                                    format!("pin-{}-{index}", id.0),
+                                    Icon::Pin,
+                                    "Pin to Control Panel",
+                                    false,
+                                )
+                                .size(px(20.))
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         let r = this.session_mut().pin_control(id, index);
                                         this.apply(r);
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             )
                         }),
                 )
@@ -116,15 +121,20 @@ impl Editor {
                     )
                     .when(!pinned, |e| {
                         e.child(
-                            button(SharedString::from(format!("pin-{}-{index}", id.0)), "+")
-                                .text_xs()
-                                .px_1()
-                                .text_color(rgb(MUTED))
-                                .on_click(cx.listener(move |this, _, _, cx| {
+                            self.icon(
+                                format!("pin-{}-{index}", id.0),
+                                Icon::Pin,
+                                "Pin to Control Panel",
+                                false,
+                            )
+                            .size(px(20.))
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
                                     let result = this.session_mut().pin_control(id, index);
                                     this.apply(result);
                                     cx.notify();
-                                })),
+                                },
+                            )),
                         )
                     }),
             )

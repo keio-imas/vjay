@@ -20,7 +20,7 @@ pub(crate) fn keyboard(c: &C<'_>, _: &mut [f64], out: &mut [f32]) {
     out.copy_from_slice(&c.host.key(&c.settings.key));
 }
 pub(crate) fn osc(c: &C<'_>, _: &mut [f64], out: &mut [f32]) {
-    out.copy_from_slice(&c.host.osc(&c.settings.osc_address));
+    out.copy_from_slice(&c.host.osc(&c.settings.osc_address, c.settings.osc_argument));
 }
 pub(crate) fn midi(c: &C<'_>, _: &mut [f64], out: &mut [f32]) {
     let p = c.parameters;

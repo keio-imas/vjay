@@ -35,6 +35,9 @@ impl Editor {
                     this.open_configuration(Target::ControlLabel(id), window, cx)
                 })),
             );
+        let panel = panel
+            .child(self.control_appearance(control, cx))
+            .children((0..control.midi_axes()).map(|axis| self.panel_mapping(control, axis, cx)));
         let descriptor = self.session().schema(control.node);
         if let ControlTarget::Property(key) = &control.target {
             let label = descriptor

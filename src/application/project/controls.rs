@@ -2,6 +2,8 @@ use super::*;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ControlBinding {
+    #[serde(default, skip_serializing_if = "no_mappings")]
+    pub midi: [Option<MidiMapping>; 2],
     pub id: u64,
     pub node: NodeId,
     pub parameter: usize,
@@ -13,6 +15,10 @@ pub struct ControlBinding {
     pub target: ControlTarget,
     #[serde(default)]
     pub label: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_label: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<u32>,
     #[serde(default)]
     pub range: Option<[f32; 2]>,
     #[serde(
@@ -32,6 +38,7 @@ pub enum ControlTarget {
 impl Default for ControlBinding {
     fn default() -> Self {
         Self {
+            midi: Default::default(),
             id: 0,
             node: NodeId(0),
             parameter: 0,
@@ -40,6 +47,8 @@ impl Default for ControlBinding {
             widget: WidgetKind::Slider,
             target: ControlTarget::Parameter,
             label: String::new(),
+            hide_label: false,
+            color: None,
             range: None,
             display: Default::default(),
         }
@@ -103,6 +112,8 @@ pub fn valid_control(
         && (control.widget != WidgetKind::Files
             || (control.target == ControlTarget::Parameter
                 && descriptor.capabilities.asset_selection_parameter == Some(control.parameter)))
+        && control.color.is_none_or(|rgb| rgb <= 0xffffff)
+        && control.midi.iter().flatten().all(MidiMapping::valid)
         && range_valid
         && control.label.len() <= 256
         && control

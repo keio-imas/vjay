@@ -19,6 +19,11 @@ impl Session {
     pub fn apply_preferences(&mut self, prefs: Preferences) -> PortResult<()> {
         prefs.validate()?;
         let previous = self.preferences.clone();
+        if previous.audio == prefs.audio && previous.video == prefs.video {
+            self.settings_store.save(&prefs)?;
+            self.preferences = prefs;
+            return Ok(());
+        }
         self.audio.configure(&prefs.audio)?;
         if let Err(e) = self
             .renderer

@@ -23,6 +23,8 @@ pub struct NodePosition {
 }
 
 mod controls;
+mod mapping;
+pub use mapping::*;
 #[cfg(test)]
 mod demo;
 pub use controls::{ControlBinding, ControlTarget, WidgetKind};

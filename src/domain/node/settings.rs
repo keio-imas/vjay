@@ -11,6 +11,7 @@ pub struct NodeSettings {
     pub shader_uniforms: Option<Vec<crate::uniform::ShaderUniform>>,
     pub key: String,
     pub osc_address: String,
+    pub osc_argument: u8,
     pub shader: String,
     pub label: String,
     pub midi_source: Option<String>,
@@ -29,6 +30,7 @@ impl Default for NodeSettings {
             comment: String::new(),
             shader_uniforms: None,
             key: "space".into(),
+            osc_argument: 0,
             osc_address: "/vjay".into(),
             label: String::new(),
             midi_source: None,
@@ -74,6 +76,7 @@ impl NodeSettings {
                 .all(|(key, label)| self.properties.contains_key(key) && label.len() <= 1024)
             && self.key.len() <= 64
             && self.osc_address.len() <= 256
+            && self.osc_argument < 32
             && self.label.len() <= 256
             && self
                 .midi_source

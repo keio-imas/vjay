@@ -8,6 +8,7 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         if !event.dragging() {
+            self.reveal_panel_header(event.position.y, window, cx);
             self.finish_gesture();
             return;
         }

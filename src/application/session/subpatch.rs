@@ -112,7 +112,12 @@ impl Session {
         let project = std::mem::replace(&mut child.project, Box::new(Project::blank()));
         let parent = std::mem::replace(&mut self.project, *project);
         self.ancestors.push(Ancestor { node, parent });
+        if self.project.controls.iter().any(|c| !no_mappings(&c.midi)) {
+            self.ensure_midi();
+        }
+        self.osc_learning = None;
         self.midi.learning = None;
+        self.panel_midi = Default::default();
         Ok(())
     }
     pub fn leave_subpatch(&mut self) -> PortResult<()> {
@@ -129,6 +134,8 @@ impl Session {
         parent.refresh_interfaces(self.nodes.as_ref())?;
         self.ancestors.pop();
         self.project = parent;
+        self.osc_learning = None;
+        self.panel_midi = Default::default();
         self.invalidate(false);
         Ok(())
     }

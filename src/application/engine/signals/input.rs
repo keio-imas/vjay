@@ -13,8 +13,9 @@ pub(super) struct InputState {
     pub triggers: HashSet<NodeId>,
     pub midi: MidiState,
     pub sources: HashMap<String, MidiState>,
-    pub osc: HashMap<String, f32>,
-    pub osc_changed: HashSet<String>,
+    pub osc: std::collections::BTreeMap<String, Vec<(u8, f32, u64)>>,
+    pub frame: u64,
+    pub channels: usize,
     pub external: HashMap<String, Vec<f32>>,
 }
 impl InputState {
@@ -29,7 +30,7 @@ impl InputState {
     pub fn begin_frame(&mut self) {
         self.pressed.clear();
         self.triggers.clear();
-        self.osc_changed.clear();
+        self.frame = self.frame.wrapping_add(1);
     }
     pub fn apply(&mut self, event: ControlEvent) {
         match event {
@@ -86,13 +87,21 @@ impl InputState {
                         .apply(channel, message);
                 }
             }
-            ControlEvent::Osc { address, value } => {
-                if value.is_finite()
-                    && address.len() <= 256
-                    && (self.osc.len() < 4096 || self.osc.contains_key(&address))
+            ControlEvent::Osc { .. } | ControlEvent::OscArgument { .. } => {
+                let Some((address, index, value)) = event.osc() else {
+                    return;
+                };
+                if let Some(slot) = self
+                    .osc
+                    .get_mut(address)
+                    .and_then(|v| v.iter_mut().find(|v| v.0 == index))
                 {
-                    self.osc_changed.insert(address.clone());
-                    self.osc.insert(address, value);
+                    *slot = (index, value, self.frame);
+                } else if self.channels < 4096 {
+                    let args = self.osc.entry(address.to_owned()).or_default();
+                    args.push((index, value, self.frame));
+                    args.sort_unstable_by_key(|a| a.0);
+                    self.channels += 1;
                 }
             }
             ControlEvent::Tap { .. } => (),
@@ -161,11 +170,11 @@ impl vjay_domain::execution::SignalInputs for InputState {
             f32::from(velocity > 0),
         ]
     }
-    fn osc(&self, address: &str) -> [f32; 2] {
-        [
-            self.osc.get(address).copied().unwrap_or(0.0),
-            f32::from(self.osc_changed.contains(address)),
-        ]
+    fn osc(&self, address: &str, argument: u8) -> [f32; 2] {
+        self.osc
+            .get(address)
+            .and_then(|args| args.iter().find(|a| a.0 == argument))
+            .map_or([0.; 2], |&(_, v, f)| [v, f32::from(f == self.frame)])
     }
     fn external(&self, channel: &str, output: usize) -> f32 {
         self.external
@@ -195,6 +204,9 @@ impl MidiState {
     fn apply(&mut self, channel: u8, message: MidiMessage) {
         let channel = channel.min(15) as usize;
         match message {
+            MidiMessage::PitchBend(_)
+            | MidiMessage::ChannelPressure(_)
+            | MidiMessage::PolyPressure { .. } => {}
             MidiMessage::Cc { controller, value } => {
                 self.cc[channel * 128 + controller.min(127) as usize] = value.min(127)
             }

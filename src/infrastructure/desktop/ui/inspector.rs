@@ -186,11 +186,18 @@ impl Editor {
                                 .child(format!("{} ← #{}:{}", port.name, edge.from.0, edge.output)),
                         )
                         .child(
-                            button(SharedString::from(format!("disconnect-{input}")), "×")
-                                .on_click(cx.listener(move |this, _, _, cx| {
+                            self.icon(
+                                format!("disconnect-{input}"),
+                                Icon::Close,
+                                "Disconnect input",
+                                false,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
                                     this.session_mut().disconnect(id, input);
                                     cx.notify();
-                                })),
+                                },
+                            )),
                         ),
                 );
             }

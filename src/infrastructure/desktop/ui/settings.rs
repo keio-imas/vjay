@@ -27,8 +27,9 @@ impl Settings {
     pub(super) fn value(&self, key: &str, cx: &gpui::App) -> String {
         self.fields[key].read(cx).text.clone()
     }
-    fn parse(&self, cx: &Context<Editor>) -> PortResult<Preferences> {
+    fn parse(&self, original_volume: f32, cx: &Context<Editor>) -> PortResult<Preferences> {
         let mut p = Preferences {
+            icon_tooltips: self.value("icon_tooltips", cx) == "true",
             default_project_name: self.value("name", cx).trim().into(),
             ..Default::default()
         };
@@ -45,11 +46,13 @@ impl Settings {
             .value("channels", cx)
             .parse()
             .map_err(|_| "Invalid channel pair")?;
-        p.audio.volume = self
-            .value("volume", cx)
-            .parse::<f32>()
-            .map_err(|_| "Volume must be 0–100")?
-            * 0.01;
+        // Preserve the exact gain when the rounded percentage hasn't been edited.
+        let volume = self.value("volume", cx);
+        p.audio.volume = if volume == format!("{:.0}", original_volume * 100.0) {
+            original_volume
+        } else {
+            volume.parse::<f32>().map_err(|_| "Volume must be 0–100")? / 100.0
+        };
         p.video.width = self
             .value("width", cx)
             .parse()
@@ -98,6 +101,7 @@ impl Editor {
         self.control_menu = false;
         let p = self.session().preferences().clone();
         let values = [
+            ("icon_tooltips", p.icon_tooltips.to_string()),
             ("name", p.default_project_name),
             ("device", p.audio.device),
             ("sample_rate", p.audio.sample_rate.to_string()),
@@ -171,17 +175,23 @@ impl Editor {
             .settings
             .as_ref()
             .ok_or_else(|| "Settings closed".to_string())
-            .and_then(|s| s.parse(cx));
+            .and_then(|s| s.parse(self.session().preferences().audio.volume, cx));
+        let reopen = result.as_ref().is_ok_and(|p| {
+            let old = &self.session().preferences().video;
+            old.display != p.video.display || old.fullscreen != p.video.fullscreen
+        });
         let result = result.and_then(|p| self.session_mut().apply_preferences(p));
         match result {
             Ok(()) => {
-                // Reopen the existing feeds on the selected destination / window mode.
-                let sources: Vec<_> = self.output_windows.iter().map(|(id, _)| *id).collect();
-                for (_, handle) in std::mem::take(&mut self.output_windows) {
-                    let _ = handle.update(cx, |_, w, _| w.remove_window());
-                }
-                for id in sources {
-                    self.open_output_node(id, cx);
+                if reopen {
+                    // Reopen the existing feeds on the selected destination / window mode.
+                    let sources: Vec<_> = self.output_windows.iter().map(|(id, _)| *id).collect();
+                    for (_, handle) in std::mem::take(&mut self.output_windows) {
+                        let _ = handle.update(cx, |_, w, _| w.remove_window());
+                    }
+                    for id in sources {
+                        self.open_output_node(id, cx);
+                    }
                 }
                 if close {
                     self.settings = None;
@@ -241,13 +251,21 @@ impl Editor {
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .child("Settings"),
                                 )
-                                .child(button("close-settings", "×").on_click(cx.listener(
-                                    |this, _, w, cx| {
-                                        this.settings = None;
-                                        w.focus(&this.focus, cx);
-                                        cx.notify();
-                                    },
-                                ))),
+                                .child(
+                                    self.icon(
+                                        "close-settings",
+                                        Icon::Close,
+                                        "Close settings",
+                                        false,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, w, cx| {
+                                            this.settings = None;
+                                            w.focus(&this.focus, cx);
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
                         )
                         .child(
                             div()

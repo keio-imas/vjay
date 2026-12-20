@@ -77,6 +77,15 @@ fn collect(
     out.assets.extend(p.assets.iter().cloned());
     for n in p.graph.nodes() {
         let definition = f.get(&n.type_id)?;
+        if definition.transparent_link() {
+            aliases.insert((n.id.0, 0), None);
+            if n.settings.preview
+                && definition.descriptor().outputs[0].signal == SignalType::Texture
+            {
+                preview.push((n.id, (n.id, 0)));
+            }
+            continue;
+        }
         if let Some(boundary) = definition.boundary(&n.settings) {
             if boundary.direction == Direction::In {
                 aliases.entry((n.id.0, 0)).or_insert(None);
@@ -127,7 +136,9 @@ fn collect(
     for e in p.graph.connections() {
         let target = p.graph.node(e.to).map_err(|e| e.to_string())?;
         let def = f.get(&target.type_id)?;
-        if !def.composite() && def.boundary(&target.settings).is_none() {
+        if def.transparent_link() {
+            aliases.insert((e.to.0, 0), Some((e.from, e.output)));
+        } else if !def.composite() && def.boundary(&target.settings).is_none() {
             edges.push(e);
         }
     }

@@ -258,6 +258,21 @@ The Windows tests cover clipping, input routing, shared GPU presentation, DPI ch
 recovery from an abandoned frame, and parent-window teardown. Linux native presentation
 is not implemented. Windows movie playback uses the Media Foundation / DXVA adapter below.
 
+### Panel windows
+
+The studio and floating panels render one GPUI editor entity. The window root
+selects the panel, so resizing a floating window leaves the studio layout intact.
+The playback task belongs to the editor and runs once regardless of window count.
+Detaching Project replaces the native child surface factory through the platform
+adapter. The presentation group binds the new surfaces to the existing node texture
+views and restores the original factory on close. Program uses the independent
+output path. Control colors and label visibility belong to project bindings.
+Window placement, panel expansion and the editing lock are transient UI state.
+The editor tracks expansion by panel because each panel has a single host.
+Only an expanded panel in the studio replaces its layout. A detached panel
+hides its own header independently. Native fullscreen belongs to the window
+and changes only through a window command or the operating system.
+
 ## GPU execution and cache-aware data flow
 
 Preparation creates pipelines, bind groups, textures, and aligned uniform staging. The
@@ -572,6 +587,23 @@ the editable project, so names, meters and downstream connections survive upstre
 replacement. Subpatch expansion and project persistence use the existing generic
 contracts. The compiler contains no check for the concrete Null type; extensions may
 declare multiple scalar routes through the same interface.
+
+Image, audio, text and file links declare `Node::transparent_link`. Graph expansion
+resolves their aliases together with subpatch boundaries. Preview requests use the
+producer's existing output. No intermediate texture or audio processor is required.
+
+## Controller input routing
+
+Control Panel mappings belong to the serialized control binding, one per axis.
+The session indexes them by message type and number, then filters by device and
+channel. Runtime pickup and edge state are transient. A batch accumulates encoder
+deltas before the next signal tick. Both the panel and MIDI In observe the same
+event queue and keep independent learn targets.
+
+The OSC adapter preserves argument indices and bounds packet expansion. The signal
+engine stores the latest value and frame number per address and argument. Inspector
+queries the same data for channel selection. Each OSC In stores its own subscription
+while the session owns the shared UDP listener.
 
 ## Temporal image kernels and indexed text
 

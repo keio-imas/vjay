@@ -24,6 +24,8 @@ pub struct PresentationGroup {
     device: Option<wgpu::Device>,
     nodes: Vec<NodeSurface>,
     node_factory: Option<Box<dyn super::presentation::NodePreviewFactory>>,
+    floating_factory: Option<Box<dyn super::presentation::NodePreviewFactory>>,
+    node_sources: Vec<(vjay_domain::graph::NodeId, wgpu::TextureView)>,
     nodes_hidden: bool,
     preview_rates: PreviewFrameRates,
     program_pacing: PreviewPacer,
@@ -39,6 +41,8 @@ impl PresentationGroup {
             device: None,
             nodes: Vec::new(),
             node_factory: None,
+            floating_factory: None,
+            node_sources: Vec::new(),
             nodes_hidden: false,
             preview_rates: PreviewFrameRates::default(),
             program_pacing: PreviewPacer::new(PreviewFrameRates::default().program),
@@ -46,6 +50,19 @@ impl PresentationGroup {
     }
     pub fn set_node_factory(&mut self, factory: Box<dyn super::presentation::NodePreviewFactory>) {
         self.node_factory = Some(factory);
+    }
+    // Only native child surfaces move. Reuse the compiled graph's GPU texture views.
+    pub fn set_project_host(
+        &mut self,
+        factory: Option<Box<dyn super::presentation::NodePreviewFactory>>,
+    ) -> PortResult<()> {
+        self.floating_factory = factory;
+        self.nodes.clear();
+        if let Some(device) = self.device.clone() {
+            let sources = std::mem::take(&mut self.node_sources);
+            self.prepare_nodes(&device, &sources)?;
+        }
+        Ok(())
     }
     pub fn register(
         &mut self,
@@ -150,7 +167,13 @@ impl GpuPresentation for PresentationGroup {
         device: &wgpu::Device,
         nodes: &[(vjay_domain::graph::NodeId, wgpu::TextureView)],
     ) -> PortResult<()> {
-        let Some(factory) = &self.node_factory else {
+        self.node_sources.clear();
+        self.node_sources.extend_from_slice(nodes);
+        let Some(factory) = self
+            .floating_factory
+            .as_ref()
+            .or(self.node_factory.as_ref())
+        else {
             return Ok(());
         };
         let mut old = std::mem::take(&mut self.nodes);

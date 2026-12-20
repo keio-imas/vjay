@@ -94,14 +94,21 @@ impl Editor {
                             .any(|p| p.signal == SignalType::Texture),
                         |header| {
                             header.child(
-                                button(
-                                    SharedString::from(format!("preview-{}", id.0)),
-                                    if node.settings.preview { "▣" } else { "□" },
+                                self.icon(
+                                    format!("preview-{}", id.0),
+                                    if node.settings.preview {
+                                        Icon::Eye
+                                    } else {
+                                        Icon::EyeOff
+                                    },
+                                    if node.settings.preview {
+                                        "Hide node preview"
+                                    } else {
+                                        "Show node preview"
+                                    },
+                                    node.settings.preview,
                                 )
-                                .px(px(4.0 * z))
-                                .py(px(4.0 * z))
-                                .text_size(px(12.0 * z))
-                                .debug_selector(move || format!("preview-{}", id.0))
+                                .size(px(20. * z))
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| this.toggle_node_preview(id, cx),

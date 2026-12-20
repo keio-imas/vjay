@@ -125,15 +125,7 @@ impl Editor {
                 SettingEditor::Midi => {
                     panel = panel.child(self.midi_inspector(id, cx));
                 }
-                SettingEditor::Osc => {
-                    panel = panel.child(
-                        button("edit-osc", node.settings.osc_address.clone()).on_click(
-                            cx.listener(move |this, _, window, cx| {
-                                this.open_configuration(Target::Osc(id), window, cx)
-                            }),
-                        ),
-                    )
-                }
+                SettingEditor::Osc => panel = panel.child(self.osc_inspector(id, cx)),
             }
         }
         if capabilities.tap {

@@ -8,6 +8,13 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.keystroke.key == "f11" && event.keystroke.modifiers == gpui::Modifiers::none() {
+            if !event.is_held {
+                window.toggle_fullscreen();
+            }
+            cx.stop_propagation();
+            return;
+        }
         if event.keystroke.key == "escape" {
             if let Some(s) = &mut self.settings {
                 if s.menu_open() {
@@ -19,6 +26,21 @@ impl Editor {
                 cx.stop_propagation();
                 cx.notify();
                 return;
+            }
+            if self.configuration.is_none()
+                && self.palette.is_none()
+                && self.binding_picker.is_none()
+                && self.insert_menu.is_none()
+                && self.patch_menu.is_none()
+                && !self.control_menu
+                && !self.category_menu
+                && self.parameter_menu.is_none()
+                && self.font_picker.is_none()
+                && self.drag.is_none()
+                && self.cable.is_none()
+                && let Some(view) = self.expanded_in(window, cx)
+            {
+                self.collapse_panel(view);
             }
             self.cable = None;
             self.cancel_gesture();
@@ -62,12 +84,17 @@ impl Editor {
         {
             return;
         }
-        if !self.perform && event.keystroke.key == "tab" {
+        let single = View::detached(window, cx).or(self.solo());
+        let patch_visible = single.map_or(
+            !self.perform && !self.detached.contains(&View::Project),
+            |view| view == View::Project,
+        );
+        if patch_visible && event.keystroke.key == "tab" {
             self.open_palette(window, cx);
             cx.stop_propagation();
             return;
         }
-        if !self.perform
+        if patch_visible
             && (event.keystroke.modifiers.platform || event.keystroke.modifiers.control)
         {
             match event.keystroke.key.as_str() {
@@ -112,7 +139,7 @@ impl Editor {
                 _ => (),
             }
         }
-        if !self.perform
+        if patch_visible
             && event.keystroke.key == "a"
             && (event.keystroke.modifiers.platform || event.keystroke.modifiers.control)
         {
@@ -122,7 +149,13 @@ impl Editor {
             return;
         }
         if matches!(event.keystroke.key.as_str(), "backspace" | "delete") {
-            self.delete_selection(cx);
+            if (patch_visible && self.selected_control.is_none())
+                || (single.is_none_or(|v| v == View::Controls)
+                    && !self.controls_locked
+                    && self.selected_control.is_some())
+            {
+                self.delete_selection(cx);
+            }
             cx.stop_propagation();
             return;
         }
@@ -134,7 +167,7 @@ impl Editor {
     pub(super) fn delete_selection(&mut self, cx: &mut Context<Self>) {
         if let Some(id) = self.selected_control.take() {
             self.session_mut().remove_control(id);
-        } else if !self.perform {
+        } else if !self.perform || self.detached.contains(&View::Project) {
             let ids: Vec<_> = self.selection.ids.iter().copied().collect();
             match self.session_mut().remove_nodes(&ids) {
                 Ok(()) => {

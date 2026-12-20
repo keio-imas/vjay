@@ -32,6 +32,16 @@ impl WindowsOutputFactory {
     }
 }
 impl OutputFactory for WindowsOutputFactory {
+    fn project_window(&self, window: Option<&gpui::Window>) -> PortResult<()> {
+        let factory = if let Some(window) = window {
+            let factory = WindowsNodePreviewFactory::new(window, self.context.clone())?
+                .with_options(self.options);
+            Some(Box::new(factory) as Box<dyn crate::gpu::presentation::NodePreviewFactory>)
+        } else {
+            None
+        };
+        self.group.borrow_mut().set_project_host(factory)
+    }
     fn create(&self, window: &gpui::Window, source: NodeId) -> PortResult<SharedPreview> {
         let mut output = WindowsGpuPreview::attach_host(
             host_handle(window)?,

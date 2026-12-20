@@ -110,6 +110,15 @@ impl Session {
             .iter_mut()
             .find(|c| c.id == control.id)
             .ok_or("Control no longer exists")?;
+        if current.midi != control.midi
+            || current.target != control.target
+            || current.node != control.node
+            || current.parameter != control.parameter
+            || current.widget != control.widget
+            || current.range != control.range
+        {
+            self.panel_midi.forget(control.id);
+        }
         *current = control;
         self.mark_modified();
         Ok(())
@@ -193,6 +202,13 @@ impl Session {
         if self.input_settings.midi != settings.midi {
             self.signals.clear_midi();
             self.midi.learning = None;
+            self.panel_midi = Default::default();
+        }
+        if self.input_settings.osc_host != settings.osc_host
+            || self.input_settings.osc_port != settings.osc_port
+        {
+            self.signals.clear_osc();
+            self.osc_learning = None;
         }
         self.input_settings = settings;
         Ok(())

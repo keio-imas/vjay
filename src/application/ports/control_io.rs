@@ -32,6 +32,11 @@ pub enum ControlEvent {
         channel: u8,
         message: MidiMessage,
     },
+    OscArgument {
+        address: String,
+        argument: u8,
+        value: f32,
+    },
     Osc {
         address: String,
         value: f32,
@@ -44,10 +49,25 @@ pub enum ControlEvent {
 }
 #[derive(Clone, Copy, Debug)]
 pub enum MidiMessage {
+    PitchBend(u16),
+    ChannelPressure(u8),
+    PolyPressure { note: u8, value: u8 },
     Cc { controller: u8, value: u8 },
     Note { note: u8, velocity: u8 },
 }
 impl ControlEvent {
+    pub fn osc(&self) -> Option<(&str, u8, f32)> {
+        match self {
+            Self::Osc { address, value } => Some((address.as_str(), 0, *value)),
+            Self::OscArgument {
+                address,
+                argument,
+                value,
+            } => Some((address.as_str(), *argument, *value)),
+            _ => None,
+        }
+        .filter(|(a, i, v)| a.starts_with('/') && a.len() <= 256 && *i < 32 && v.is_finite())
+    }
     pub fn midi(&self) -> Option<(Option<&str>, u8, MidiMessage)> {
         match self {
             Self::Midi { channel, message } => Some((None, *channel, *message)),

@@ -96,7 +96,14 @@ impl Editor {
             );
         }
         div()
-            .w(px(self.session().project().workspace.library_width))
+            .when(
+                self.detached.contains(&View::Nodes) || self.solo() == Some(View::Nodes),
+                |e| e.size_full(),
+            )
+            .when(
+                !self.detached.contains(&View::Nodes) && self.solo() != Some(View::Nodes),
+                |e| e.w(px(self.session().project().workspace.library_width)),
+            )
             .flex_shrink_0()
             .min_h_0()
             .overflow_hidden()
@@ -124,7 +131,9 @@ impl Editor {
                             .text_xs()
                             .text_color(rgb(MUTED))
                             .child(matches.len().to_string()),
-                    ),
+                    )
+                    .child(self.view_actions(View::Nodes, cx))
+                    .when(self.panel_header_hidden(View::Nodes), |e| e.hidden()),
             )
             .child(
                 div()

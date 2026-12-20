@@ -175,3 +175,39 @@ fn bpm_sync_setup_is_explicit_idempotent_and_monitoring_is_optional() {
     assert!(s.setup_video_sync(other).is_err());
     assert_eq!(s.project().graph.nodes().len(), nodes);
 }
+
+#[test]
+fn typed_nulls_route_without_runtime_nodes() {
+    let f = builtin_registry();
+    for (kind, source, port, sink) in [
+        ("NullImage", ids::SOLID, 0, ids::KALEIDOSCOPE),
+        ("NullText", "TextValue", 0, "Text"),
+        ("NullAudio", ids::VIDEO, 1, ids::AUDIO_OUT),
+        ("NullFile", "Files", 0, "LoadableImage"),
+    ] {
+        let mut p = Project::empty(&f).unwrap();
+        let a = p.graph.add(source, &f).unwrap();
+        let b = p.graph.add(kind, &f).unwrap();
+        let c = p.graph.add(kind, &f).unwrap();
+        let d = p.graph.add(sink, &f).unwrap();
+        for (from, output, to) in [(a, port, b), (b, 0, c), (c, 0, d)] {
+            p.graph
+                .connect(Connection {
+                    from,
+                    output,
+                    to,
+                    input: 0,
+                })
+                .unwrap();
+        }
+        let expanded = crate::composition::expand(&p, &f).unwrap();
+        assert!(expanded.graph.has_connection(Connection {
+            from: a,
+            output: port,
+            to: d,
+            input: 0
+        }));
+        assert!(expanded.graph.node(b).is_err());
+        assert!(expanded.routes.contains(&((c, 0), (a, port))));
+    }
+}

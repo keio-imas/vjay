@@ -59,6 +59,10 @@ fn virtual_destination_to_learned_node_and_refresh_delivers_real_midi() {
     session
         .set_midi_source(node, Some(midi::VIRTUAL_SOURCE.into()))
         .unwrap();
+    let slider = session
+        .add_control(vjay_application::project::WidgetKind::Slider)
+        .unwrap();
+    session.learn_control(slider, 0).unwrap();
     session.learn_midi(node).unwrap();
     sender.send(&[0xb2, 74, 96]).unwrap();
     let start = Instant::now();
@@ -74,6 +78,14 @@ fn virtual_destination_to_learned_node_and_refresh_delivers_real_midi() {
         Some(midi::VIRTUAL_SOURCE)
     );
     assert!((session.signal_value(node, 0).unwrap() - 96.0 / 127.0).abs() < 1e-6);
+    let control = session
+        .project()
+        .controls
+        .iter()
+        .find(|c| c.id == slider)
+        .unwrap();
+    assert_eq!(control.midi[0].as_ref().unwrap().number, 74);
+    assert!((session.control_value(control) - 96. / 127.).abs() < 1e-6);
     session.refresh_midi_inputs().unwrap();
     let output = midir::MidiOutput::new("VJAY destination check").unwrap();
     assert!(

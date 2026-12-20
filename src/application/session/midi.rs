@@ -75,6 +75,7 @@ impl Session {
         if count == 0 {
             return;
         }
+        self.process_panel_midi();
         self.midi.received = self.midi.received.saturating_add(count as u64);
         if let Some((source, channel, message)) = self
             .signals
@@ -85,6 +86,13 @@ impl Session {
         {
             self.midi.source = source.map(str::to_owned);
             self.midi.message = match message {
+                MidiMessage::PitchBend(v) => format!("Channel {} · Bend {v}", channel + 1),
+                MidiMessage::ChannelPressure(v) => {
+                    format!("Channel {} · Pressure {v}", channel + 1)
+                }
+                MidiMessage::PolyPressure { note, value } => {
+                    format!("Channel {} · Note {note} pressure {value}", channel + 1)
+                }
                 MidiMessage::Cc { controller, value } => format!(
                     "Channel {} · CC {controller} = {value}",
                     channel.min(15) + 1
@@ -110,7 +118,10 @@ impl Session {
             .filter_map(ControlEvent::midi)
             .find(|(id, _, message)| {
                 source.is_none_or(|source| Some(source) == *id)
-                    && !matches!(message, MidiMessage::Note { velocity: 0, .. })
+                    && matches!(
+                        message,
+                        MidiMessage::Cc { .. } | MidiMessage::Note { velocity: 1.., .. }
+                    )
             });
         let Some((source, channel, message)) = candidate else {
             return;
@@ -119,6 +130,9 @@ impl Session {
         let result = (|| -> PortResult<()> {
             self.set_parameter(node, 0, (channel.min(15) + 1) as f32)?;
             match message {
+                MidiMessage::PitchBend(_)
+                | MidiMessage::ChannelPressure(_)
+                | MidiMessage::PolyPressure { .. } => return Ok(()),
                 MidiMessage::Cc { controller, .. } => {
                     self.set_parameter(node, 1, controller.min(127) as f32)?
                 }

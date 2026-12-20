@@ -19,6 +19,8 @@ mod controls;
 mod editing;
 mod media;
 mod midi;
+mod osc;
+mod panel_midi;
 mod parameters;
 mod preferences;
 mod project_io;
@@ -67,7 +69,9 @@ pub struct Session {
     control_io: Box<dyn crate::control_io::ControlIo>,
     pub input_settings: crate::control_io::InputSettings,
     pub input_status: String,
+    osc_learning: Option<NodeId>,
     midi: MidiActivity,
+    panel_midi: panel_midi::PanelMidi,
     timeline: crate::media_timeline::MediaTimeline,
     audio_plan: crate::audio::AudioPlan,
     audio: Box<dyn crate::audio::AudioBackend>,
@@ -132,6 +136,8 @@ impl Session {
             control_io: runtime.create_control_io(),
             input_settings: Default::default(),
             input_status: "Inputs off".into(),
+            panel_midi: Default::default(),
+            osc_learning: None,
             midi: Default::default(),
             timeline: Default::default(),
             audio_plan: Default::default(),
@@ -234,13 +240,17 @@ impl Session {
         self.audio_error = self.audio.prepare(&self.audio_plan, &[]).err();
         self.seconds = 0.0;
         self.last_clock = self.clock.seconds();
+        self.osc_learning = None;
         self.midi.learning = None;
-        if self.project.any_node(&|n| {
-            self.descriptor(&n.type_id)
-                .capabilities
-                .settings
-                .contains(&vjay_domain::capabilities::SettingEditor::Midi)
-        }) {
+        self.panel_midi = Default::default();
+        if self.project.controls.iter().any(|c| !no_mappings(&c.midi))
+            || self.project.any_node(&|n| {
+                self.descriptor(&n.type_id)
+                    .capabilities
+                    .settings
+                    .contains(&vjay_domain::capabilities::SettingEditor::Midi)
+            })
+        {
             self.ensure_midi();
         }
         self.invalidate(true);

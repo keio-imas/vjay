@@ -72,6 +72,9 @@ impl Session {
             .graph
             .remove_many(&ids)
             .map_err(|e| e.to_string())?;
+        if self.osc_learning.is_some_and(|id| ids.contains(&id)) {
+            self.osc_learning = None;
+        }
         if self.midi.learning.is_some_and(|id| ids.contains(&id)) {
             self.midi.learning = None;
         }
@@ -80,7 +83,14 @@ impl Session {
         }
         self.project.positions.retain(|p| !ids.contains(&p.node));
         self.project.subpatches.retain(|p| !ids.contains(&p.node));
-        self.project.controls.retain(|p| !ids.contains(&p.node));
+        self.project.controls.retain(|p| {
+            if ids.contains(&p.node) {
+                self.panel_midi.forget(p.id);
+                false
+            } else {
+                true
+            }
+        });
         self.sync_taps.retain(|node, _| !ids.contains(node));
         let assets: std::collections::HashSet<_> = self
             .project
@@ -239,6 +249,7 @@ impl Session {
     }
     pub fn remove_control(&mut self, id: u64) {
         self.mark_modified();
+        self.panel_midi.forget(id);
         self.project.controls.retain(|c| c.id != id);
     }
 }

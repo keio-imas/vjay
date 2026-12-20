@@ -109,9 +109,7 @@ impl Editor {
                         }),
                     )
                     .child(
-                        button("reset-pan", "Reset view")
-                            .text_xs()
-                            .text_color(rgb(MUTED))
+                        self.icon("reset-pan", Icon::Reset, "Reset view", false)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.pan = Position { x: 0.0, y: 0.0 };
                                 this.zoom = 1.0;
@@ -121,7 +119,9 @@ impl Editor {
                                 this.apply(result);
                                 cx.notify();
                             })),
-                    ),
+                    )
+                    .child(self.view_actions(View::Project, cx))
+                    .when(self.panel_header_hidden(View::Project), |e| e.hidden()),
             )
             .child(
                 div()

@@ -22,6 +22,9 @@ mod controls;
 mod diagnostics;
 mod dropdowns;
 mod font_picker;
+mod icons;
+mod panel_midi;
+use icons::Icon;
 mod input;
 mod input_sources;
 mod inspector;
@@ -33,6 +36,7 @@ mod lifecycle;
 mod midi;
 mod node_previews;
 mod node_search;
+mod osc;
 mod output;
 mod palette;
 mod panels;
@@ -46,9 +50,11 @@ mod status;
 mod subpatch;
 mod uniforms;
 mod video_sync;
+mod views;
 mod widgets;
 use cables::{CableGesture, Socket};
 use panels::Panel;
+use views::View;
 mod configuration;
 mod insertion;
 mod patch;
@@ -84,6 +90,10 @@ pub struct Editor {
     node_move: Option<selection::NodeMove>,
     drag: Option<Drag>,
     perform: bool,
+    detached: Vec<View>,
+    expanded: Vec<View>,
+    revealed_header: Option<View>,
+    controls_locked: bool,
     pan: Position,
     zoom: f32,
     cable: Option<CableGesture>,
@@ -93,6 +103,8 @@ pub struct Editor {
     project_io_busy: bool,
     focus: FocusHandle,
     output_extent: std::rc::Rc<std::cell::Cell<vjay_application::ports::Extent>>,
+    osc_page: usize,
+    osc_filter: Option<Entity<text_field::TextField>>,
     search: Option<Entity<text_field::TextField>>,
     category: Option<&'static str>,
     category_menu: bool,

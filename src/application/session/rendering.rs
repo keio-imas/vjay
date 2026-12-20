@@ -54,6 +54,7 @@ impl Session {
             self.input_status = error;
         }
         self.process_midi();
+        self.process_osc_learn();
         if self.dirty {
             let expanded = self
                 .root_snapshot()

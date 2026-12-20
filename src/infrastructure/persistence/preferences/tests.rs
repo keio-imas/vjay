@@ -6,6 +6,7 @@ fn settings_roundtrip_survives_atomic_replacement_and_rejects_invalid_files() {
     let mut p = Preferences::default();
     store.save(&p).unwrap();
     p.default_project_name = "Camera set.vjay.json".into();
+    p.icon_tooltips = false;
     p.audio.channel_pair = 2;
     p.video.fullscreen = true;
     p.video.previews.program = None;
@@ -14,6 +15,7 @@ fn settings_roundtrip_survives_atomic_replacement_and_rejects_invalid_files() {
     assert_eq!(store.load().unwrap(), p);
     std::fs::write(&path, b"{\"video\":{\"frame_rate\":120}}").unwrap();
     let migrated = store.load().unwrap();
+    assert!(migrated.icon_tooltips);
     assert_eq!(migrated.video.frame_rate, 120);
     assert_eq!(migrated.video.previews.program, Some(60));
     assert_eq!(migrated.video.previews.nodes, Some(30));

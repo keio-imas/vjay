@@ -5,7 +5,7 @@ impl Editor {
         let monitored = self.session().monitored_video(video);
         let speed = self.session().media_state(video).map_or(1.0, |s| s.speed);
         div().flex().flex_col().gap_2().child(inspector::section("Transport / Cue"))
-   .child(button("monitor-clip",if monitored {"Cue audio: On"}else{"Cue audio: Off"}).bg(rgb(BACKGROUND)).on_click(cx.listener(move|this,_,_,cx|{let r=this.session_mut().monitor_video(video,!monitored);this.apply(r);cx.notify();})))
+   .child(self.icon("monitor-clip",Icon::Headphones,if monitored {"Disable cue audio"}else{"Enable cue audio"},monitored).on_click(cx.listener(move|this,_,_,cx|{let r=this.session_mut().monitor_video(video,!monitored);this.apply(r);cx.notify();})))
    .child(button("monitor-device",format!("Audio: {} ▾",self.session().monitor_device())).text_xs().truncate().on_click(cx.listener(|this,_,w,cx|this.open_monitor_picker(w,cx))))
    .child(self.deck_transport(video,speed,cx))
    .child(div().flex().gap_2().children([(-1.0,"Nudge −"),(1.0,"Nudge +")].into_iter().enumerate().map(|(i,(value,label))|

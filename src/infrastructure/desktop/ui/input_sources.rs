@@ -29,28 +29,41 @@ impl Editor {
                     .flex_wrap()
                     .gap_1()
                     .child(
-                        button("midi-input", if midi { "MIDI on" } else { "MIDI off" })
-                            .text_xs()
-                            .px_2()
-                            .when(midi, |e| e.text_color(rgb(ACCENT)))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let settings = InputSettings {
-                                    midi: !midi,
-                                    ..this.session().input_settings.clone()
-                                };
-                                let result = this.session_mut().configure_inputs(settings);
-                                this.apply(result);
-                                cx.notify();
-                            })),
+                        self.icon(
+                            "midi-input",
+                            Icon::Power,
+                            if midi { "Disable MIDI" } else { "Enable MIDI" },
+                            midi,
+                        )
+                        .w(px(68.))
+                        .gap_1()
+                        .text_xs()
+                        .child("MIDI")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let settings = InputSettings {
+                                midi: !midi,
+                                ..this.session().input_settings.clone()
+                            };
+                            let result = this.session_mut().configure_inputs(settings);
+                            this.apply(result);
+                            cx.notify();
+                        })),
                     )
                     .child(
-                        button(
+                        self.icon(
                             "osc-input",
-                            if osc.is_some() { "OSC on" } else { "OSC off" },
+                            Icon::Power,
+                            if osc.is_some() {
+                                "Disable OSC"
+                            } else {
+                                "Enable OSC"
+                            },
+                            osc.is_some(),
                         )
+                        .w(px(68.))
+                        .gap_1()
                         .text_xs()
-                        .px_2()
-                        .when(osc.is_some(), |e| e.text_color(rgb(ACCENT)))
+                        .child("OSC")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let settings = InputSettings {
                                 osc_port: if osc.is_some() { None } else { Some(9000) },

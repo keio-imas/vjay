@@ -62,7 +62,9 @@ impl Editor {
                     .child("Apply updates rendering and reopens existing Output windows on the chosen display. Each Output keeps its own feed."));
             }
             _ => {
-                form=form.child(heading("Projects","Defaults for newly created projects."))
+                form=form.child(heading("Interface","Show function names when hovering over icons."))
+                    .child(self.settings_field("icon_tooltips","Icon tooltips",true,cx))
+                    .child(div().mt_4().pt_3().border_t_1().border_color(rgb(BORDER)).child(heading("Projects","Defaults for newly created projects.")))
                     .child(self.settings_field("name","Default file name",false,cx))
                     .child(div().mt_4().pt_3().border_t_1().border_color(rgb(BORDER)).text_xs().text_color(rgb(MUTED))
                         .child("Settings are stored separately from project files. Save As still lets you choose any name and location."));

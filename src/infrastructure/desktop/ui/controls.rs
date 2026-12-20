@@ -1,13 +1,15 @@
 use super::*;
 use vjay_application::project::{ControlBinding, WidgetKind};
 
+mod appearance;
 mod parameter;
 mod zoom;
+pub(super) use appearance::color;
 
 impl Editor {
     pub(super) fn focus_control(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.selection.clear();
-        self.selected_control = Some(id);
+        self.selected_control = (!self.controls_locked).then_some(id);
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -61,15 +63,40 @@ impl Editor {
                             cx.notify();
                         })),
                     )
+                    .when(!self.controls_locked, |e| {
+                        e.child(
+                            self.icon("add-control", Icon::Add, "Add control", self.control_menu)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.control_menu = !this.control_menu;
+                                    cx.notify();
+                                })),
+                        )
+                    })
                     .child(
-                        button("add-control", "+ Add")
-                            .px_1()
-                            .text_xs()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.control_menu = !this.control_menu;
-                                cx.notify();
-                            })),
-                    ),
+                        self.icon(
+                            "lock-controls",
+                            if self.controls_locked {
+                                Icon::Lock
+                            } else {
+                                Icon::Unlock
+                            },
+                            if self.controls_locked {
+                                "Unlock controls"
+                            } else {
+                                "Lock controls"
+                            },
+                            self.controls_locked,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.controls_locked = !this.controls_locked;
+                            this.cancel_gesture();
+                            this.selected_control = None;
+                            this.control_menu = false;
+                            cx.notify();
+                        })),
+                    )
+                    .child(self.view_actions(View::Controls, cx))
+                    .when(self.panel_header_hidden(View::Controls), |e| e.hidden()),
             )
             .when(self.control_menu, |element| {
                 element.child(
@@ -117,6 +144,8 @@ impl Editor {
                 div()
                     .text_sm()
                     .id("performance-canvas")
+                    .debug_selector(|| "performance-canvas".into())
+                    .bg(rgb(0x090b0e))
                     .relative()
                     .w_full()
                     .overflow_hidden()
@@ -171,6 +200,16 @@ impl Editor {
         } else {
             control.label.clone()
         };
+        let pad = matches!(control.widget, WidgetKind::Button | WidgetKind::Toggle);
+        let color = color(control);
+        let selected = !self.controls_locked && self.selected_control == Some(id);
+        let label = if control.hide_label {
+            String::new()
+        } else {
+            title
+        };
+        let header = !pad && !label.is_empty();
+        let compact = !header && !self.controls_locked;
         div()
             .id(SharedString::from(format!("control-{id}")))
             .absolute()
@@ -180,14 +219,16 @@ impl Editor {
             .h(px(size.y * z))
             .flex()
             .flex_col()
-            .bg(rgb(SURFACE))
+            .bg(rgb(0x101318))
             .border_1()
-            .border_color(rgb(if self.selected_control == Some(id) {
-                ACCENT
+            .border_color(rgb(if selected {
+                TEXT
+            } else if pad {
+                color
             } else {
-                BORDER
+                0x30353c
             }))
-            .rounded_sm()
+            .rounded(px(4.0 * z))
             .overflow_hidden()
             .on_mouse_down(
                 MouseButton::Left,
@@ -196,74 +237,109 @@ impl Editor {
                     cx.stop_propagation();
                 }),
             )
+            .when(header || compact, |e| {
+                e.child(
+                    div()
+                        .id(SharedString::from(format!("move-{id}")))
+                        .debug_selector(move || format!("move-{id}"))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .h(px(if header { 22.0 } else { 10.0 } * z))
+                        .px_1()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(TEXT))
+                        .when(header, |e| {
+                            e.child(
+                                div()
+                                    .truncate()
+                                    .debug_selector(move || format!("label-{id}"))
+                                    .child(label.clone()),
+                            )
+                        })
+                        .when(compact, |e| {
+                            e.child(
+                                div()
+                                    .w(px(18. * z))
+                                    .h(px(2. * z))
+                                    .rounded_full()
+                                    .bg(rgb(BORDER)),
+                            )
+                        })
+                        .when(!self.controls_locked, |e| {
+                            e.cursor_move()
+                                .hover(|s| s.bg(rgb(ELEVATED)))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                                        this.focus_control(id, window, cx);
+                                        this.drag = Some(Drag::Control(
+                                            id,
+                                            origin,
+                                            position(event.position),
+                                        ));
+                                        cx.stop_propagation();
+                                    }),
+                                )
+                        }),
+                )
+            })
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .h(px(24.0 * z))
-                    .flex_shrink_0()
-                    .px_2()
-                    .gap_1()
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("move-{id}")))
-                            .debug_selector(move || format!("move-{id}"))
-                            .flex_1()
-                            .text_xs()
-                            .cursor_move()
-                            .child(title)
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                                    window.focus(&this.focus, cx);
-                                    this.selected_control = Some(id);
-                                    this.selection.clear();
-                                    this.drag =
-                                        Some(Drag::Control(id, origin, position(event.position)));
-                                    cx.stop_propagation();
-                                    cx.notify();
-                                }),
-                            ),
-                    )
-                    .child(
-                        button(SharedString::from(format!("unpin-{id}")), "×")
-                            .px_1()
-                            .text_xs()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.session_mut().remove_control(id);
-                                this.selected_control = None;
-                                cx.notify();
-                            })),
-                    ),
-            )
-            .child(
-                div()
-                    .p_2()
+                    .when(!pad, |e| e.px_2().pb_1().when(!header, |e| e.pt_1()))
                     .flex_1()
                     .min_h_0()
-                    .child(self.widget(control, cx)),
+                    .child(self.widget(control, label, cx)),
             )
-            .child(
-                div()
-                    .id(SharedString::from(format!("resize-{id}")))
-                    .absolute()
-                    .bottom_0()
-                    .right_0()
-                    .size(px(12.0 * z))
-                    .bg(rgb(BORDER))
-                    .cursor_nwse_resize()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                            window.focus(&this.focus, cx);
-                            this.selection.clear();
-                            this.selected_control = Some(id);
-                            this.drag = Some(Drag::Resize(id, size, position(event.position)));
-                            cx.stop_propagation();
+            .when(selected, |e| {
+                e.child(
+                    self.icon(format!("unpin-{id}"), Icon::Close, "Remove control", false)
+                        .size(px(18. * z))
+                        .absolute()
+                        .top_0()
+                        .right_0()
+                        .bg(rgb(ELEVATED))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.session_mut().remove_control(id);
+                            this.selected_control = None;
                             cx.notify();
-                        }),
-                    ),
-            )
+                        })),
+                )
+            })
+            .when(!self.controls_locked, |e| {
+                e.child(
+                    div()
+                        .id(SharedString::from(format!("resize-{id}")))
+                        .absolute()
+                        .bottom_0()
+                        .right_0()
+                        .size(px(12.0 * z))
+                        .child(
+                            div()
+                                .absolute()
+                                .bottom(px(3. * z))
+                                .right(px(3. * z))
+                                .size(px(5. * z))
+                                .border_b_1()
+                                .border_r_1()
+                                .border_color(rgb(MUTED)),
+                        )
+                        .cursor_nwse_resize()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                                window.focus(&this.focus, cx);
+                                this.selection.clear();
+                                this.selected_control = Some(id);
+                                this.drag = Some(Drag::Resize(id, size, position(event.position)));
+                                cx.stop_propagation();
+                                cx.notify();
+                            }),
+                        ),
+                )
+            })
             .into_any_element()
     }
 }

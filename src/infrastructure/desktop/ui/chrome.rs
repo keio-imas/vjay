@@ -29,30 +29,27 @@ impl Editor {
                     .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
             )
             .child(
-                button("settings", "Settings")
-                    .debug_selector(|| "settings".into())
+                self.icon("settings", Icon::Settings, "Settings", false)
                     .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx))),
             )
-            .child(button("new-project", "New").px_2().on_click(cx.listener(
-                |this, _, window, cx| {
-                    this.request_project_change(projects::Change::New, window, cx)
-                },
-            )))
             .child(
-                button("load", "Open…")
-                    .px_2()
+                self.icon("new-project", Icon::New, "New project", false)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.request_project_change(projects::Change::New, window, cx)
+                    })),
+            )
+            .child(
+                self.icon("load", Icon::Open, "Open project", false)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.request_project_change(projects::Change::Open, window, cx)
                     })),
             )
             .child(
-                button("save", "Save")
-                    .px_2()
+                self.icon("save", Icon::Save, "Save project", false)
                     .on_click(cx.listener(|this, _, _, cx| this.save_project_file(false, cx))),
             )
             .child(
-                button("save-as", "Save As…")
-                    .px_2()
+                self.icon("save-as", Icon::SaveAs, "Save project as", false)
                     .on_click(cx.listener(|this, _, _, cx| this.save_project_file(true, cx))),
             )
             .child(
@@ -73,41 +70,39 @@ impl Editor {
             .child(div().flex_1())
             .child(div().text_color(rgb(MUTED)).mr_2().child(clock))
             .child(
-                button("transport-start", "|< Start")
-                    .px_2()
-                    .debug_selector(|| "transport-start".into())
+                self.icon("transport-start", Icon::Start, "Go to start", false)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.session_mut().seek_start();
                         cx.notify();
                     })),
             )
             .child(
-                button("transport-end", "End >|")
-                    .px_2()
-                    .debug_selector(|| "transport-end".into())
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.session_mut().seek_end();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                button(
+                self.icon(
                     "pause",
+                    if self.session().paused {
+                        Icon::Play
+                    } else {
+                        Icon::Pause
+                    },
                     if self.session().paused {
                         "Play"
                     } else {
                         "Pause"
                     },
+                    self.session().paused,
                 )
-                .px_2()
-                .when(self.session().paused, |e| {
-                    e.bg(rgb(ELEVATED)).text_color(rgb(ACCENT))
-                })
                 .on_click(cx.listener(|this, _, _, cx| {
                     let session = this.session_mut();
                     session.paused = !session.paused;
                     cx.notify();
                 })),
+            )
+            .child(
+                self.icon("transport-end", Icon::End, "Go to end", false)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.session_mut().seek_end();
+                        cx.notify();
+                    })),
             )
             .child(
                 button("tap-tempo", "Tap")
@@ -119,33 +114,35 @@ impl Editor {
             )
             .child(div().w(px(1.0)).h(px(16.0)).mx_2().bg(rgb(BORDER)))
             .child(
-                button("output-window", "Open output")
-                    .px_2()
+                self.icon("output-window", Icon::Output, "Open output window", false)
                     .on_click(cx.listener(|this, _, _, cx| this.open_output(cx))),
             )
             .child(div().w(px(1.0)).h(px(16.0)).mx_2().bg(rgb(BORDER)))
             .children(
-                [(false, "patch-mode", "Patch"), (true, "mode", "Perform")].map(
-                    |(perform, id, label)| {
-                        button(id, label)
-                            .px_2()
-                            .when(self.perform == perform, |e| {
-                                e.bg(rgb(ELEVATED)).text_color(rgb(ACCENT))
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if this.perform != perform {
-                                    this.cancel_gesture();
-                                    this.selection.clear();
-                                    this.binding_picker = None;
-                                    this.zoom = this.session().project().workspace.patch_zoom;
-                                    this.pan = Position { x: 0.0, y: 0.0 };
-                                    this.selected_control = None;
-                                    this.perform = perform;
-                                }
-                                cx.notify();
-                            }))
-                    },
-                ),
+                [
+                    (false, "patch-mode", "Patch mode"),
+                    (true, "mode", "Perform mode"),
+                ]
+                .map(|(perform, id, label)| {
+                    self.icon(
+                        id,
+                        if perform { Icon::Perform } else { Icon::Patch },
+                        label,
+                        self.perform == perform,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.perform != perform {
+                            this.cancel_gesture();
+                            this.selection.clear();
+                            this.binding_picker = None;
+                            this.zoom = this.session().project().workspace.patch_zoom;
+                            this.pan = Position { x: 0.0, y: 0.0 };
+                            this.selected_control = None;
+                            this.perform = perform;
+                        }
+                        cx.notify();
+                    }))
+                }),
             )
             .into_any_element()
     }
@@ -157,7 +154,14 @@ impl Editor {
         div()
             .flex()
             .flex_col()
-            .w(relative(self.session().project().workspace.preview_ratio))
+            .when(
+                self.solo() == Some(View::Program) || self.detached.contains(&View::Controls),
+                |e| e.flex_1(),
+            )
+            .when(
+                self.solo() != Some(View::Program) && !self.detached.contains(&View::Controls),
+                |e| e.w(relative(self.session().project().workspace.preview_ratio)),
+            )
             .flex_shrink_0()
             .min_w_0()
             .bg(rgb(BACKGROUND))
@@ -174,6 +178,8 @@ impl Editor {
                         div()
                             .flex_1()
                             .font_weight(FontWeight::MEDIUM)
+                            .min_w_0()
+                            .truncate()
                             .child("Program"),
                     )
                     .children(
@@ -196,7 +202,9 @@ impl Editor {
                                 },
                             ))
                         }),
-                    ),
+                    )
+                    .child(self.view_actions(View::Program, cx))
+                    .when(self.panel_header_hidden(View::Program), |e| e.hidden()),
             )
             .child(
                 div()

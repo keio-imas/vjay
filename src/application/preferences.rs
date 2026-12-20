@@ -66,6 +66,7 @@ impl Default for PreviewFrameRates {
 pub struct Preferences {
     pub audio: AudioSettings,
     pub video: VideoSettings,
+    pub icon_tooltips: bool,
     pub default_project_name: String,
 }
 impl Default for Preferences {
@@ -73,6 +74,7 @@ impl Default for Preferences {
         Self {
             audio: Default::default(),
             video: Default::default(),
+            icon_tooltips: true,
             default_project_name: "Untitled.vjay.json".into(),
         }
     }

@@ -148,3 +148,44 @@ fn settings_shortcut_edits_cancel_apply_and_dropdown_escape(cx: &mut TestAppCont
         5
     );
 }
+
+#[gpui::test]
+fn icon_tooltips_follow_lock_state_and_general_settings(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1440.), px(940.)));
+    let hover = |cx: &mut VisualTestContext| {
+        let at = center(cx, "lock-controls");
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        cx.run_until_parked();
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        cx.refresh().unwrap();
+        cx.run_until_parked();
+    };
+    hover(cx);
+    assert!(cx.debug_bounds("hint-Lock controls").is_some());
+    let at = center(cx, "lock-controls");
+    cx.simulate_click(at, Modifiers::none());
+    cx.simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::none());
+    hover(cx);
+    assert!(cx.debug_bounds("hint-Unlock controls").is_some());
+    let extent = cx.read(|cx| view.read(cx).session().extent());
+    cx.simulate_keystrokes("cmd-,");
+    for selector in [
+        "settings-tab-2",
+        "setting-icon_tooltips",
+        "settings-choice-icon_tooltips-1",
+        "apply-settings",
+    ] {
+        let at = center(cx, selector);
+        cx.simulate_click(at, Modifiers::none());
+    }
+    cx.simulate_keystrokes("escape");
+    cx.read(|cx| {
+        let session = view.read(cx).session();
+        assert!(!session.preferences().icon_tooltips);
+        assert_eq!(extent, session.extent());
+    });
+    hover(cx);
+    assert!(cx.debug_bounds("hint-Unlock controls").is_none());
+}
