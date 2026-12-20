@@ -22,8 +22,8 @@ impl PanelMidi {
         }
         self.routes.clear();
         for (index, c) in controls.iter().enumerate() {
-            for axis in 0..c.midi_axes() {
-                if let Some(m) = &c.midi[axis] {
+            for (axis, mapping) in c.midi.iter().take(c.midi_axes()).enumerate() {
+                if let Some(m) = mapping {
                     self.routes.push(Route {
                         key: (m.kind, m.number),
                         index,
