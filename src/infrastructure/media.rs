@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod dependencies;
 pub mod file_collection;
 pub mod images;
 #[cfg(target_os = "macos")]
@@ -12,6 +13,9 @@ use vjay_application::{
     media::{VideoDecoder, VideoDecoderFactory},
     ports::{Extent, PortResult},
 };
+
+#[cfg(any(windows, test))]
+mod windows_tools;
 
 mod acceleration;
 pub(crate) mod budget;

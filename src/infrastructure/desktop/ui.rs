@@ -80,6 +80,7 @@ enum Drag {
 }
 
 pub struct Editor {
+    dependency_notice: Option<String>,
     settings: Option<settings::Settings>,
     session: Option<Session>,
     preview: Option<SharedPreview>,

@@ -1,11 +1,15 @@
 use super::*;
 use std::collections::HashMap;
 use vjay_application::preferences::{Preferences, PreviewFrameRates};
+mod dependencies;
 mod fields;
+use vjay_application::dependencies::{DependencySettings, Report, TOOLS};
 mod form;
 
 pub(super) struct Settings {
     tab: usize,
+    automatic: bool,
+    checked: Option<(DependencySettings, Report)>,
     fields: HashMap<&'static str, Entity<text_field::TextField>>,
     devices: Vec<(String, String)>,
     displays: Vec<(String, String)>,
@@ -29,6 +33,7 @@ impl Settings {
     }
     fn parse(&self, original_volume: f32, cx: &Context<Editor>) -> PortResult<Preferences> {
         let mut p = Preferences {
+            dependencies: self.dependencies(cx),
             icon_tooltips: self.value("icon_tooltips", cx) == "true",
             default_project_name: self.value("name", cx).trim().into(),
             ..Default::default()
@@ -100,7 +105,7 @@ impl Editor {
         self.category_menu = false;
         self.control_menu = false;
         let p = self.session().preferences().clone();
-        let values = [
+        let mut values = vec![
             ("icon_tooltips", p.icon_tooltips.to_string()),
             ("name", p.default_project_name),
             ("device", p.audio.device),
@@ -129,6 +134,12 @@ impl Editor {
             ("fullscreen", p.video.fullscreen.to_string()),
             ("vsync", p.video.vsync.to_string()),
         ];
+        values.extend(
+            TOOLS
+                .iter()
+                .zip(&p.dependencies.paths)
+                .map(|((key, _), v)| (*key, v.clone())),
+        );
         let fields = values
             .into_iter()
             .map(|(k, v)| {
@@ -161,6 +172,11 @@ impl Editor {
         }));
         self.settings = Some(Settings {
             tab: 0,
+            automatic: p.dependencies.automatic,
+            checked: self
+                .session()
+                .check_dependencies(&p.dependencies)
+                .map(|r| (p.dependencies, r)),
             fields,
             devices,
             displays,
@@ -180,7 +196,27 @@ impl Editor {
             let old = &self.session().preferences().video;
             old.display != p.video.display || old.fullscreen != p.video.fullscreen
         });
-        let result = result.and_then(|p| self.session_mut().apply_preferences(p));
+        let result = result.and_then(|p| {
+            if p.dependencies != self.session().preferences().dependencies {
+                let check = self.session().check_dependencies(&p.dependencies);
+                if let Some(report) = check {
+                    let invalid = report
+                        .iter()
+                        .enumerate()
+                        .find(|(i, t)| {
+                            !t.found && !t.from_cli && !p.dependencies.paths[*i].is_empty()
+                        })
+                        .map(|(i, _)| TOOLS[i].1);
+                    if let Some(s) = &mut self.settings {
+                        s.checked = Some((p.dependencies.clone(), report));
+                    }
+                    if let Some(name) = invalid {
+                        return Err(format!("{name}: choose an executable or clear the path."));
+                    }
+                }
+            }
+            self.session_mut().apply_preferences(p)
+        });
         match result {
             Ok(()) => {
                 if reopen {
@@ -281,7 +317,7 @@ impl Editor {
                                         .flex_col()
                                         .bg(rgb(BACKGROUND))
                                         .children(
-                                            ["Audio", "Video", "General"]
+                                            ["Audio", "Video", "General", "Dependencies"]
                                                 .into_iter()
                                                 .enumerate()
                                                 .map(|(tab, name)| {

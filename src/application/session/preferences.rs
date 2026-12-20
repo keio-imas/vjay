@@ -2,6 +2,26 @@ use super::*;
 use crate::preferences::Preferences;
 
 impl Session {
+    pub fn set_dependencies(
+        &mut self,
+        resolver: std::sync::Arc<dyn crate::dependencies::DependencyResolver>,
+        startup: crate::dependencies::Report,
+    ) {
+        self.dependency_resolver = Some(resolver);
+        self.startup_tools = Some(startup);
+    }
+    pub fn startup_tools(&self) -> Option<&crate::dependencies::Report> {
+        self.startup_tools.as_ref()
+    }
+    pub fn check_dependencies(
+        &self,
+        settings: &crate::dependencies::DependencySettings,
+    ) -> Option<crate::dependencies::Report> {
+        self.dependency_resolver
+            .as_ref()
+            .map(|resolver| resolver.resolve(settings))
+    }
+
     pub fn preferences(&self) -> &Preferences {
         &self.preferences
     }

@@ -657,3 +657,12 @@ by reference. Cast nodes reuse unchanged text and the timecode formatter used by
 
 Projects can specify a logical control canvas. The desktop adapter fits and centers it in
 the expanded view, then applies user zoom and pan. Control positions remain in project units.
+
+## External media tools
+
+Machine preferences store executable overrides separately from patch data. The
+application defines the dependency resolver port. Its infrastructure adapter handles
+platform search paths, executable checks and WinGet packages. The composition root
+resolves the tools before constructing video, audio and web import factories. Settings
+checks the draft paths on demand. Saving them takes effect at the next launch so an
+active playback session keeps its existing tools. The render loop performs no tool discovery.

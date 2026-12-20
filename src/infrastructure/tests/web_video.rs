@@ -49,7 +49,9 @@ fn youtube_url_is_cached_and_rendered_through_the_gpu_video_decoder() {
         .unwrap_or_else(|_| "https://www.youtube.com/watch?v=jNQXAC9IVRw".into());
     let dir = tempfile::tempdir().unwrap();
     let factory = Arc::new(
-        YtdlpAssetFactory::new(executable(), "ffmpeg".into()).with_cache(dir.path().into()),
+        YtdlpAssetFactory::new(executable(), "ffmpeg".into())
+            .with_javascript(std::env::var_os("VJAY_TEST_JS").map(PathBuf::from))
+            .with_cache(dir.path().into()),
     );
     let media = Arc::new(FfmpegDecoderFactory::videotoolbox(
         "ffmpeg".into(),

@@ -64,6 +64,7 @@ impl Default for PreviewFrameRates {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
+    pub dependencies: crate::dependencies::DependencySettings,
     pub audio: AudioSettings,
     pub video: VideoSettings,
     pub icon_tooltips: bool,
@@ -74,6 +75,7 @@ impl Default for Preferences {
         Self {
             audio: Default::default(),
             video: Default::default(),
+            dependencies: Default::default(),
             icon_tooltips: true,
             default_project_name: "Untitled.vjay.json".into(),
         }
@@ -103,6 +105,14 @@ impl Preferences {
             || (a.buffer_frames != 0 && !(32..=8192).contains(&a.buffer_frames))
         {
             return Err("Invalid audio output settings".into());
+        }
+        if self
+            .dependencies
+            .paths
+            .iter()
+            .any(|p| p.len() > 4096 || p.contains(['\0', '\r', '\n']))
+        {
+            return Err("Invalid dependency path".into());
         }
         let name = self.default_project_name.trim();
         if name.is_empty()

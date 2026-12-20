@@ -7,6 +7,8 @@ fn settings_roundtrip_survives_atomic_replacement_and_rejects_invalid_files() {
     store.save(&p).unwrap();
     p.default_project_name = "Camera set.vjay.json".into();
     p.icon_tooltips = false;
+    p.dependencies.automatic = false;
+    p.dependencies.paths[2] = r"C:\Video Tools\yt-dlp.exe".into();
     p.audio.channel_pair = 2;
     p.video.fullscreen = true;
     p.video.previews.program = None;
@@ -16,6 +18,7 @@ fn settings_roundtrip_survives_atomic_replacement_and_rejects_invalid_files() {
     std::fs::write(&path, b"{\"video\":{\"frame_rate\":120}}").unwrap();
     let migrated = store.load().unwrap();
     assert!(migrated.icon_tooltips);
+    assert!(migrated.dependencies.automatic);
     assert_eq!(migrated.video.frame_rate, 120);
     assert_eq!(migrated.video.previews.program, Some(60));
     assert_eq!(migrated.video.previews.nodes, Some(30));

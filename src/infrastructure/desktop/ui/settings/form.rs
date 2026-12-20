@@ -61,6 +61,7 @@ impl Editor {
                 form=form.child(div().mt_4().pt_3().border_t_1().border_color(rgb(BORDER)).text_xs().text_color(rgb(MUTED))
                     .child("Apply updates rendering and reopens existing Output windows on the chosen display. Each Output keeps its own feed."));
             }
+            3 => return self.dependency_form(cx),
             _ => {
                 form=form.child(heading("Interface","Show function names when hovering over icons."))
                     .child(self.settings_field("icon_tooltips","Icon tooltips",true,cx))

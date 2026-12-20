@@ -1,4 +1,5 @@
 //! Use cases, execution plans and adapter ports. Concrete adapters are injected by main.
+pub mod dependencies;
 pub mod engine;
 pub mod ports;
 pub mod preferences;

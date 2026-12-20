@@ -23,15 +23,30 @@ pub(super) fn terminate(child: &mut Child) {
     let _ = child.kill();
 }
 pub(super) fn run(
-    executable: &Path,
-    ffmpeg: &Path,
+    tools: &super::YtdlpAssetFactory,
     url: &str,
     height: u32,
     root: &Path,
     cancel: &AtomicBool,
     process: &Arc<Mutex<Option<Child>>>,
 ) -> PortResult<()> {
-    let mut command = Command::new(executable);
+    let ffmpeg = &tools.ffmpeg;
+    let mut command = Command::new(&tools.executable);
+    if let Some(path) = &tools.javascript {
+        let engine = if path
+            .file_stem()
+            .is_some_and(|n| n.eq_ignore_ascii_case("deno"))
+        {
+            "deno"
+        } else {
+            "node"
+        };
+        command
+            .args(["--no-js-runtimes", "--js-runtimes"])
+            .arg(format!("{engine}:{}", path.display()));
+    } else {
+        command.args(["--js-runtimes", "node"]);
+    }
     command
         .args([
             "--ignore-config",
@@ -55,8 +70,7 @@ pub(super) fn run(
             "mp4",
             "--remux-video",
             "mp4",
-            "--js-runtimes",
-            "node",
+
         ])
         .arg("-f")
         .arg(format!(
@@ -122,6 +136,10 @@ fn execute(
         return Err("URL import cancelled".into());
     }
     let child = command.spawn().map_err(|e| {
+        #[cfg(windows)]
+        if e.kind() == std::io::ErrorKind::NotFound && command.get_program() == "yt-dlp.exe" {
+            return "yt-dlp.exe not found. Put it beside vjay.exe or use --yt-dlp PATH.".into();
+        }
         format!(
             "Cannot start {}: {e}. Check the URL video dependencies in docs/BUILD.md",
             command.get_program().to_string_lossy()

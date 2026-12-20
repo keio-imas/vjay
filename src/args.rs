@@ -9,10 +9,10 @@ pub struct Args {
     pub output: Option<PathBuf>,
     pub project: PathBuf,
     pub video: Option<PathBuf>,
-    pub ffmpeg: PathBuf,
-    pub ffprobe: PathBuf,
+    pub ffmpeg: Option<PathBuf>,
+    pub ffprobe: Option<PathBuf>,
     pub output_window: bool,
-    pub ytdlp: PathBuf,
+    pub ytdlp: Option<PathBuf>,
 }
 
 impl Args {
@@ -25,19 +25,17 @@ impl Args {
             output: None,
             project: "vjay-project.json".into(),
             video: None,
-            ffmpeg: "ffmpeg".into(),
-            ffprobe: "ffprobe".into(),
+            ffmpeg: None,
+            ffprobe: None,
+            ytdlp: None,
             output_window: false,
-            ytdlp: vjay_infrastructure::web_media::default_executable(std::path::Path::new(env!(
-                "CARGO_MANIFEST_DIR"
-            ))),
         };
         let mut input = std::env::args().skip(1);
         while let Some(flag) = input.next() {
             match flag.as_str() {
                 "--help" | "-h" => {
                     println!(
-                        "VJAY v{} / GPUI + WebGPU\n\n  cargo run --release\n  cargo run --release -- --headless --frames 120 --size 1280x720 --output /tmp/vjay.ppm\n\nOptions:\n  --video PATH     Import a video as the program source\n  --output-window  Open the independent output window at startup\n  --yt-dlp PATH    URL video importer (default: project venv or PATH)\n  --ffmpeg PATH    FFmpeg executable (default: ffmpeg)\n  --ffprobe PATH   ffprobe executable (default: ffprobe)\n  --headless       Render without opening a window\n  --frames N       Number of headless frames (1..3600, default 3)\n  --size WxH       Render resolution (1..4096 each, default: saved video settings)\n  --output PATH    Save the final headless frame as PPM\n  --project PATH   Project to load if present; GUI Save/Load destination\n  -V, --version    Show version\n  -h, --help       Show help",
+                        "VJAY v{} / GPUI + WebGPU\n\n  cargo run --release\n  cargo run --release -- --headless --frames 120 --size 1280x720 --output /tmp/vjay.ppm\n\nOptions:\n  --video PATH     Import a video as the program source\n  --output-window  Open the independent output window at startup\n  --yt-dlp PATH    URL video importer (default: venv, PATH or Windows tool discovery)\n  --ffmpeg PATH    FFmpeg executable (default: ffmpeg)\n  --ffprobe PATH   ffprobe executable (default: ffprobe)\n  --headless       Render without opening a window\n  --frames N       Number of headless frames (1..3600, default 3)\n  --size WxH       Render resolution (1..4096 each, default: saved video settings)\n  --output PATH    Save the final headless frame as PPM\n  --project PATH   Project to load if present; GUI Save/Load destination\n  -V, --version    Show version\n  -h, --help       Show help",
                         env!("CARGO_PKG_VERSION")
                     );
                     return Ok(None);
@@ -49,9 +47,11 @@ impl Args {
                     return Ok(None);
                 }
                 "--video" => args.video = Some(input.next().ok_or("Missing video path")?.into()),
-                "--yt-dlp" => args.ytdlp = input.next().ok_or("Missing yt-dlp path")?.into(),
-                "--ffmpeg" => args.ffmpeg = input.next().ok_or("Missing FFmpeg path")?.into(),
-                "--ffprobe" => args.ffprobe = input.next().ok_or("Missing ffprobe path")?.into(),
+                "--yt-dlp" => args.ytdlp = Some(input.next().ok_or("Missing yt-dlp path")?.into()),
+                "--ffmpeg" => args.ffmpeg = Some(input.next().ok_or("Missing FFmpeg path")?.into()),
+                "--ffprobe" => {
+                    args.ffprobe = Some(input.next().ok_or("Missing ffprobe path")?.into())
+                }
                 "--frames" => {
                     args.frames = input
                         .next()

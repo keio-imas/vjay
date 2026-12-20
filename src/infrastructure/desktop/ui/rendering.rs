@@ -233,14 +233,17 @@ impl Render for Editor {
                     .child(self.status_bar(status, cx)),
             })
             .when(self.detached.is_empty() || window.is_window_active(), |e| {
-                e.children(self.insert_popup(cx, width, height))
-                    .children(self.patch_popup(cx, width, height))
-                    .children(self.palette_popup(cx, width, height))
-                    .children(self.parameter_popup(cx, width, height))
-                    .children(self.binding_popup(cx, width, height))
-                    .children(self.font_popup(cx, width, height))
-                    .children(self.configuration_popup(cx, width, height))
-                    .children(self.settings_popup(cx, width, height))
+                e.when(floating.is_none() && self.settings.is_none(), |e| {
+                    e.children(self.dependency_warning(cx))
+                })
+                .children(self.insert_popup(cx, width, height))
+                .children(self.patch_popup(cx, width, height))
+                .children(self.palette_popup(cx, width, height))
+                .children(self.parameter_popup(cx, width, height))
+                .children(self.binding_popup(cx, width, height))
+                .children(self.font_popup(cx, width, height))
+                .children(self.configuration_popup(cx, width, height))
+                .children(self.settings_popup(cx, width, height))
             })
             .child(
                 canvas(

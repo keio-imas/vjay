@@ -107,6 +107,17 @@ fn run() -> PortResult<()> {
         Arc::new(vjay_infrastructure::preferences::JsonSettingsStore::new(
             vjay_infrastructure::preferences::default_path(),
         ));
+    use vjay_application::dependencies::{DependencyResolver, missing};
+    let resolver = Arc::new(vjay_infrastructure::media::dependencies::MediaTools {
+        project: env!("CARGO_MANIFEST_DIR").into(),
+        overrides: [args.ffmpeg, args.ffprobe, args.ytdlp, None],
+    });
+    let tools = resolver.resolve(&settings.load().unwrap_or_default().dependencies);
+    let absent = missing(&tools);
+    if !absent.is_empty() {
+        eprintln!("VJAY: Missing external tools: {absent}. Open Settings > Dependencies.");
+    }
+    let [ffmpeg, ffprobe, ytdlp, js] = tools.clone().map(|t| t.path);
     let headless_settings = settings.clone();
     let video_io = Arc::new(video_io);
     let headless_video_io = video_io.clone();
@@ -126,7 +137,8 @@ fn run() -> PortResult<()> {
     );
     let headless_text = text_images.clone();
     let web_assets: Arc<dyn vjay_application::asset_sources::AssetSourceFactory> = Arc::new(
-        vjay_infrastructure::web_media::YtdlpAssetFactory::new(args.ytdlp, args.ffmpeg.clone()),
+        vjay_infrastructure::web_media::YtdlpAssetFactory::new(ytdlp, ffmpeg.clone())
+            .with_javascript(tools[3].found.then_some(js)),
     );
     let files: Arc<dyn vjay_application::asset_sources::AssetSourceFactory> =
         Arc::new(vjay_infrastructure::file_collection::FileCollectionFactory::default());
@@ -138,14 +150,11 @@ fn run() -> PortResult<()> {
         ]),
     );
     let headless_web = web_assets.clone();
-    let audio_ffmpeg = args.ffmpeg.clone();
-    let audio_ffprobe = args.ffprobe.clone();
+    let audio_ffmpeg = ffmpeg.clone();
+    let audio_ffprobe = ffprobe.clone();
     #[cfg(target_os = "macos")]
     let native_video: Option<Arc<dyn vjay_infrastructure::gpu::GpuVideoFactory>> = Some(Arc::new(
-        vjay_infrastructure::media::macos::MetalMovieFactory::new(
-            args.ffmpeg.clone(),
-            args.ffprobe.clone(),
-        ),
+        vjay_infrastructure::media::macos::MetalMovieFactory::new(ffmpeg.clone(), ffprobe.clone()),
     ));
     #[cfg(windows)]
     let native_video: Option<Arc<dyn vjay_infrastructure::gpu::GpuVideoFactory>> = Some(Arc::new(
@@ -154,13 +163,10 @@ fn run() -> PortResult<()> {
     #[cfg(not(any(target_os = "macos", windows)))]
     let native_video: Option<Arc<dyn vjay_infrastructure::gpu::GpuVideoFactory>> = None;
     #[cfg(target_os = "macos")]
-    let media: Arc<dyn VideoDecoderFactory> = Arc::new(FfmpegDecoderFactory::videotoolbox(
-        args.ffmpeg,
-        args.ffprobe,
-    ));
-    #[cfg(not(target_os = "macos"))]
     let media: Arc<dyn VideoDecoderFactory> =
-        Arc::new(FfmpegDecoderFactory::new(args.ffmpeg, args.ffprobe));
+        Arc::new(FfmpegDecoderFactory::videotoolbox(ffmpeg, ffprobe));
+    #[cfg(not(target_os = "macos"))]
+    let media: Arc<dyn VideoDecoderFactory> = Arc::new(FfmpegDecoderFactory::new(ffmpeg, ffprobe));
     let trace: Option<Arc<dyn vjay_application::ports::telemetry::FrameTrace>> =
         std::env::var_os("VJAY_FRAME_TRACE")
             .map(|path| {
@@ -334,6 +340,7 @@ fn run() -> PortResult<()> {
             Box::new(JsonProjectStore::new(args.project)),
             args.extent,
         )?;
+        session.set_dependencies(resolver, tools);
         if let Err(e) = session.load_preferences() {
             eprintln!(
                 "Settings could not be applied: {e}. Open Settings to choose an available device."

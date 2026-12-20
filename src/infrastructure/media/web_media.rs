@@ -17,22 +17,25 @@ mod download;
 /// The composition root selects the local tool; downloaded media stays behind
 /// AssetSourceFactory and the platform's normal GPU decoder.
 pub fn default_executable(root: &std::path::Path) -> PathBuf {
-    let script = if std::env::consts::EXE_EXTENSION == "exe" {
-        "Scripts/yt-dlp.exe"
-    } else {
-        "bin/yt-dlp"
-    };
-    let local = root.join(".venv-web").join(script);
-    if local.is_file() {
-        local
-    } else {
-        "yt-dlp".into()
+    #[cfg(windows)]
+    {
+        super::windows_tools::find("yt-dlp", Some(root))
+    }
+    #[cfg(not(windows))]
+    {
+        let local = root.join(".venv-web/bin/yt-dlp");
+        if local.is_file() {
+            local
+        } else {
+            "yt-dlp".into()
+        }
     }
 }
 #[derive(Clone)]
 pub struct YtdlpAssetFactory {
     state: Arc<cache::State>,
     executable: PathBuf,
+    javascript: Option<PathBuf>,
     ffmpeg: PathBuf,
 }
 impl YtdlpAssetFactory {
@@ -42,8 +45,13 @@ impl YtdlpAssetFactory {
                 std::env::temp_dir().join("vjay-web-video-v1"),
             )),
             executable,
+            javascript: None,
             ffmpeg,
         }
+    }
+    pub fn with_javascript(mut self, path: Option<PathBuf>) -> Self {
+        self.javascript = path;
+        self
     }
     pub fn with_cache(mut self, path: PathBuf) -> Self {
         self.state = Arc::new(cache::State::new(path));
@@ -181,8 +189,7 @@ impl YtdlpAssetFactory {
             };
             if !migrated {
                 download::run(
-                    &self.executable,
-                    &self.ffmpeg,
+                    self,
                     &request.location,
                     height,
                     staging.path(),

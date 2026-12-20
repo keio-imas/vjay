@@ -20,6 +20,10 @@ impl Editor {
                 let extent = session.extent();
                 Self {
                     zoom: session.project().workspace.patch_zoom,
+                    dependency_notice: session
+                        .startup_tools()
+                        .map(vjay_application::dependencies::missing)
+                        .filter(|s| !s.is_empty()),
                     session: Some(session),
                     preview,
                     selection: {
@@ -100,6 +104,7 @@ impl Editor {
     }
     fn empty(focus: FocusHandle) -> Self {
         Self {
+            dependency_notice: None,
             settings: None,
             session: None,
             preview: None,

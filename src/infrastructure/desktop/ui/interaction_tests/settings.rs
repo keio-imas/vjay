@@ -189,3 +189,39 @@ fn icon_tooltips_follow_lock_state_and_general_settings(cx: &mut TestAppContext)
     hover(cx);
     assert!(cx.debug_bounds("hint-Unlock controls").is_none());
 }
+
+#[gpui::test]
+fn missing_tools_open_dependency_settings_and_save_detection_mode(cx: &mut TestAppContext) {
+    use vjay_application::dependencies::{DependencyResolver, DependencySettings};
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let mut session = Session::new(
+            Box::new(builtin_registry()),
+            &Runtime,
+            Box::new(JsonProjectStore::new(
+                "/tmp/vjay-ui-test-unused.json".into(),
+            )),
+            Extent::new(960, 540).unwrap(),
+        )
+        .unwrap();
+        let tools = std::sync::Arc::new(crate::media::dependencies::MediaTools {
+            project: Default::default(),
+            overrides: [None, None, Some("/absent/vjay-test-missing".into()), None],
+        });
+        let report = tools.resolve(&DependencySettings::default());
+        session.set_dependencies(tools, report);
+        Editor::new(Ok((session, None, None)), window, cx, false)
+    });
+    cx.simulate_resize(size(px(1440.), px(940.)));
+    for id in [
+        "review-dependencies",
+        "tool-auto",
+        "check-tools",
+        "apply-settings",
+    ] {
+        let at = center(cx, id);
+        cx.simulate_click(at, Modifiers::none());
+    }
+    assert!(cx.read(|cx| view.read(cx).dependency_notice.is_none()));
+    assert!(!cx.read(|cx| view.read(cx).session().preferences().dependencies.automatic));
+    center(cx, "browse-yt-dlp");
+}

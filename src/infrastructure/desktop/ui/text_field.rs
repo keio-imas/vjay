@@ -30,6 +30,9 @@ impl TextField {
             lines: Vec::new(),
         }
     }
+    pub(super) fn set_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.replace(0..self.text.len(), text, cx);
+    }
     fn byte(&self, utf16: usize) -> usize {
         byte_offset(&self.text, utf16)
     }

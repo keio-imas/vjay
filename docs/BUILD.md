@@ -247,9 +247,10 @@ request camera access; the node starts with Capture off. See [capture setup](SET
 
 ## URL video imports
 
-Install or update `yt-dlp` and EJS using the pinned requirements. YouTube also requires
-a supported JavaScript runtime on `PATH`: Node.js 22 or later is explicitly enabled;
-a supported Deno installation can also be used. See yt-dlp's
+Follow the [external dependency guide](../README.md#external-dependencies) or use
+the virtual environment below for yt-dlp and EJS. YouTube also requires a supported
+JavaScript runtime. Select Deno 2.3+ or Node.js 22+ in **Settings → Dependencies**.
+See yt-dlp's
 [JavaScript runtime requirements](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
 
 ```sh
@@ -260,8 +261,27 @@ cargo run --release -- --yt-dlp /path/to/yt-dlp
 
 On Windows, create the same virtual environment with `py -m venv .venv-web`, then run
 `.venv-web\Scripts\python.exe -m pip install -r requirements-web.txt`.
-Startup prefers `.venv-web/bin/yt-dlp` (Windows: `.venv-web\Scripts\yt-dlp.exe`), then
-`PATH`. Use `--yt-dlp` to select another installation.
+
+Command-line overrides take precedence over the saved paths. **Browse** selects
+an executable. You can also enter the folder containing it. **Check paths** tests
+file availability, not tool versions. **Apply** saves these settings for the next launch.
+With **Auto-detect** off, empty fields use PATH only. With it on, macOS and Linux
+check the project virtual environment for yt-dlp, then PATH and common installation
+folders including Homebrew. Automatic JavaScript discovery prefers Deno.
+
+Windows builds can use the [WinGet portable package locations](https://github.com/microsoft/winget-cli/blob/master/doc/specs/%23182%20-%20Support%20for%20installation%20of%20portable%20standalone%20apps.md).
+Restart VJAY after installing tools. The Windows release checks the following locations in order.
+
+1. `.venv-web\Scripts\yt-dlp.exe` beside VJAY. Local Cargo builds also check the source checkout first.
+2. The directory containing `vjay.exe`, then directories on `PATH`.
+3. WinGet's `Links` and `Packages` under `%LOCALAPPDATA%\Microsoft\WinGet` and `%ProgramFiles%\WinGet` (including the x86 location).
+
+The same search outside the virtual environment applies to `ffmpeg.exe` and `ffprobe.exe`.
+For custom installations, explicit command-line paths take priority.
+
+```powershell
+.\vjay.exe --yt-dlp "D:\Video Tools\yt-dlp.exe"
+```
 
 The importer downloads H.264 to an MP4 cache before playback. It does not embed a browser
 or capture arbitrary pages. Existing MKV cache entries are migrated by copying the video
