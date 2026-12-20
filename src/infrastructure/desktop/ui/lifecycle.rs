@@ -139,6 +139,7 @@ impl Editor {
             category: None,
             category_menu: false,
             selected_control: None,
+            pressed_pad: None,
             control_menu: false,
             control_pan: Default::default(),
             control_offset: Default::default(),

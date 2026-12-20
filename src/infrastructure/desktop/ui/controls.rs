@@ -216,6 +216,12 @@ impl Editor {
             title
         };
         let header = !pad && !label.is_empty();
+        let reset = control.reset_value.filter(|_| {
+            control.target == vjay_application::project::ControlTarget::Parameter
+                && !self
+                    .session()
+                    .parameter_driven(control.node, control.parameter)
+        });
         let compact = !header && !self.controls_locked;
         div()
             .id(SharedString::from(format!("control-{id}")))
@@ -264,6 +270,34 @@ impl Editor {
                                     .truncate()
                                     .debug_selector(move || format!("label-{id}"))
                                     .child(label.clone()),
+                            )
+                        })
+                        .when_some(reset.filter(|_| header), |e, value| {
+                            let node = control.node;
+                            let parameter = control.parameter;
+                            let [low, high] = self.session().control_range(control);
+                            e.child(
+                                self.icon(
+                                    format!("reset-{id}"),
+                                    icons::Icon::Reset,
+                                    "Reset value",
+                                    false,
+                                )
+                                .size(px(21. * z))
+                                .ml_1()
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, cx| {
+                                        let result = this.session_mut().set_parameter(
+                                            node,
+                                            parameter,
+                                            value.clamp(low, high),
+                                        );
+                                        this.apply(result);
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    }),
+                                ),
                             )
                         })
                         .when(compact, |e| {

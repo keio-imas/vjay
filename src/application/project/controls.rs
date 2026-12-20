@@ -4,6 +4,10 @@ use super::*;
 pub struct ControlBinding {
     #[serde(default, skip_serializing_if = "no_mappings")]
     pub midi: [Option<MidiMapping>; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vertical: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reset_value: Option<f32>,
     pub id: u64,
     pub node: NodeId,
     pub parameter: usize,
@@ -39,6 +43,8 @@ impl Default for ControlBinding {
     fn default() -> Self {
         Self {
             midi: Default::default(),
+            vertical: None,
+            reset_value: None,
             id: 0,
             node: NodeId(0),
             parameter: 0,
@@ -99,6 +105,7 @@ pub fn valid_control(
                     .is_some_and(|p| a >= p.min && b <= p.max))
     });
     valid
+        && control.reset_value.is_none_or(f32::is_finite)
         && [control.display.output, control.display.total_output]
             .into_iter()
             .all(|index| {

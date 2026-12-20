@@ -151,3 +151,35 @@ fn xy_pad_shift_drag_keeps_initial_values_and_modifies_both_axes(cx: &mut TestAp
         original[1] + 1.0 / f32::from(bounds.size.height),
     );
 }
+
+#[gpui::test]
+fn vertical_override_reset_and_shift_latched_button(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(editor);
+    cx.simulate_resize(size(px(1440.), px(940.)));
+    view.update(cx, |e, cx| {
+        let mut c = e.session().project().controls[0].clone();
+        c.vertical = Some(true);
+        c.reset_value = Some(0.25);
+        e.session_mut().configure_control(c).unwrap();
+        cx.notify();
+    });
+    let at = center(cx, "widget-0");
+    drag(cx, at, at + point(px(0.), px(-20.)));
+    near(value(&view, cx, NodeId(2), 0), 0.6);
+    let reset = center(cx, "reset-0");
+    cx.simulate_click(reset, Modifiers::none());
+    near(value(&view, cx, NodeId(2), 0), 0.25);
+    view.update(cx, |e, cx| {
+        let mut c = e.session().project().controls[0].clone();
+        c.widget = WidgetKind::Button;
+        e.session_mut().configure_control(c).unwrap();
+        cx.notify();
+    });
+    let pad = center(cx, "widget-0");
+    for expected in [1., 0.] {
+        cx.simulate_click(pad, modifiers(true, false, false));
+        near(value(&view, cx, NodeId(2), 0), expected);
+    }
+    cx.simulate_click(pad, Modifiers::none());
+    near(value(&view, cx, NodeId(2), 0), 0.);
+}

@@ -83,7 +83,7 @@ impl Editor {
                 )
                 .into_any_element(),
             WidgetKind::Slider | WidgetKind::Meter => {
-                let vertical = c.size.y > c.size.x;
+                let vertical = c.vertical.unwrap_or(c.size.y > c.size.x);
                 div()
                     .id(id)
                     .debug_selector(move || format!("widget-{control_id}"))
@@ -220,12 +220,15 @@ impl Editor {
                         element
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(move |this, _, window, cx| {
+                                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                                     this.focus_control(control_id, window, cx);
+                                    let latch =
+                                        momentary && feedback.is_none() && event.modifiers.shift;
+                                    this.pressed_pad = (momentary && !latch).then_some(control_id);
                                     let result = this.session_mut().set_parameter(
                                         node,
                                         parameter,
-                                        if momentary || !active {
+                                        if (momentary && !latch) || !active {
                                             range[1]
                                         } else {
                                             range[0]
@@ -239,7 +242,8 @@ impl Editor {
                             .on_mouse_up(
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
-                                    if momentary {
+                                    if momentary && this.pressed_pad == Some(control_id) {
+                                        this.pressed_pad = None;
                                         let result = this
                                             .session_mut()
                                             .set_parameter(node, parameter, range[0]);
@@ -251,7 +255,8 @@ impl Editor {
                             .on_mouse_up_out(
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
-                                    if momentary {
+                                    if momentary && this.pressed_pad == Some(control_id) {
+                                        this.pressed_pad = None;
                                         let result = this
                                             .session_mut()
                                             .set_parameter(node, parameter, range[0]);

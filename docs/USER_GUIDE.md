@@ -239,6 +239,15 @@ Connect Button **Trigger** → Attack / Release **Gate** → Multiply **A** → 
 roughly 5-degree rotation returning to zero. Rotation units are degrees. Button Gate
 instead holds the attack while pressed. Zero attack/release makes that direction immediate.
 
+## Performance controls
+
+Select a Slider and choose **Horizontal** or **Vertical** in Inspector to fix its
+direction. **Auto** follows the shape of the control. Drag up to increase a vertical fader.
+Shift-click a momentary Button to keep it pressed. Shift-click again to release it.
+
+On a Slider, Knob, Number or Menu, choose **Set current value as reset**. Click ↺
+next to the control label to recall the saved value. Show the label to use this button.
+
 ## Control Panel MIDI Learn
 
 1. Unlock the Control Panel and select a Slider, Knob, Number, Button, Toggle, Menu or XY Pad.
@@ -249,7 +258,13 @@ instead holds the attack while pressed. Zero attack/release makes that direction
    input limits. Use number 0 for pitch bend and channel pressure.
    **Edit value range** sets the destination range. **All devices** removes the
    source filter. Learn again to capture a specific device or click **Clear**.
-4. Save the project. Mappings work while locked and apply to the current patch's
+4. For relative CC modes, click **Sensitivity** and enter a percentage. 50 halves
+   the movement and 200 doubles it. A Jog Wheel applies this to its ms/step value.
+5. To give one encoder two functions, learn it on both controls. On the second,
+   click **Learn modifier** and press a MIDI Note or CC button. The second mapping
+   takes priority while the button is held. Release it to restore the first mapping.
+   The modifier must send a nonzero press and a zero release on a separate signal.
+6. Save the project. Mappings work while locked and apply to the current patch's
    Control Panel. Wired parameters remain read-only. MIDI In nodes can receive
    the same messages independently.
 

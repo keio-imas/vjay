@@ -53,6 +53,43 @@ impl Editor {
                 .child(self.change_binding(id, cx))
                 .into_any_element();
         }
+        let name = match control.target {
+            ControlTarget::Parameter => descriptor
+                .parameters
+                .get(control.parameter)
+                .map(|p| p.name.as_str()),
+            ControlTarget::Property(_) => None,
+            ControlTarget::Output => descriptor
+                .outputs
+                .get(control.parameter)
+                .map(|p| p.name.as_str()),
+        }
+        .unwrap_or("Unavailable");
+        let panel = panel
+            .child(
+                div()
+                    .id("current-control-binding")
+                    .debug_selector(|| "current-control-binding".into())
+                    .p_2()
+                    .bg(rgb(BACKGROUND))
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(format!("{} #{}", descriptor.name, control.node.0))
+                    .child(div().text_color(rgb(ACCENT)).child(name.to_owned()))
+                    .when(control.widget == WidgetKind::XYPad, |e| {
+                        e.child(
+                            descriptor
+                                .parameters
+                                .get(control.parameter + 1)
+                                .map(|p| p.name.clone())
+                                .unwrap_or_default(),
+                        )
+                    }),
+            )
+            .child(self.change_binding(id, cx));
         let panel = if control.widget == WidgetKind::Menu
             && let Some(key) = descriptor.parameters[control.parameter].items_property
         {
@@ -67,6 +104,54 @@ impl Editor {
         } else {
             panel
         };
+        let mut panel = panel;
+        if control.widget == WidgetKind::Slider {
+            let mut row = div().flex().flex_wrap().gap_1();
+            for (label, direction) in [
+                ("Auto", None),
+                ("Horizontal", Some(false)),
+                ("Vertical", Some(true)),
+            ] {
+                let mut next = control.clone();
+                next.vertical = direction;
+                row = row.child(
+                    button(label, label)
+                        .text_xs()
+                        .px_2()
+                        .when(control.vertical == direction, |e| {
+                            e.bg(rgb(ELEVATED)).text_color(rgb(ACCENT))
+                        })
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let result = this.session_mut().configure_control(next.clone());
+                            this.apply(result);
+                            cx.notify();
+                        })),
+                );
+            }
+            panel = panel.child(row);
+        }
+        if control.target == ControlTarget::Parameter
+            && matches!(
+                control.widget,
+                WidgetKind::Slider | WidgetKind::Number | WidgetKind::Knob | WidgetKind::Menu
+            )
+        {
+            let mut next = control.clone();
+            let label = if let Some(v) = control.reset_value {
+                next.reset_value = None;
+                format!("Remove reset ({v})")
+            } else {
+                next.reset_value = Some(self.session().control_value(control));
+                "Set current value as reset".into()
+            };
+            panel = panel.child(button("set-reset", label).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    let result = this.session_mut().configure_control(next.clone());
+                    this.apply(result);
+                    cx.notify();
+                },
+            )));
+        }
         let panel = panel
             .child(
                 button("control-range", "Edit value range…").on_click(cx.listener(
@@ -99,25 +184,7 @@ impl Editor {
                             cx.notify();
                         }))
                     })),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(MUTED))
-                    .child("Binding · parameter or output"),
             );
-        let name = match control.target {
-            ControlTarget::Parameter => descriptor
-                .parameters
-                .get(control.parameter)
-                .map(|p| p.name.as_str()),
-            ControlTarget::Property(_) => None,
-            ControlTarget::Output => descriptor
-                .outputs
-                .get(control.parameter)
-                .map(|p| p.name.as_str()),
-        }
-        .unwrap_or("Unavailable");
         panel
             .when(
                 matches!(
@@ -131,30 +198,6 @@ impl Editor {
                 ),
                 |panel| panel.child(self.control_display_settings(control, cx)),
             )
-            .child(
-                div()
-                    .id("current-control-binding")
-                    .debug_selector(|| "current-control-binding".into())
-                    .p_2()
-                    .bg(rgb(BACKGROUND))
-                    .border_1()
-                    .border_color(rgb(BORDER))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(format!("{} #{}", descriptor.name, control.node.0))
-                    .child(div().text_color(rgb(ACCENT)).child(name.to_owned()))
-                    .when(control.widget == WidgetKind::XYPad, |e| {
-                        e.child(
-                            descriptor
-                                .parameters
-                                .get(control.parameter + 1)
-                                .map(|p| p.name.clone())
-                                .unwrap_or_default(),
-                        )
-                    }),
-            )
-            .child(self.change_binding(id, cx))
             .into_any_element()
     }
     fn change_binding(&self, id: u64, cx: &Context<Self>) -> impl IntoElement {

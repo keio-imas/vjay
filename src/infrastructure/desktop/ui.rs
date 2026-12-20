@@ -110,6 +110,7 @@ pub struct Editor {
     category: Option<&'static str>,
     category_menu: bool,
     selected_control: Option<u64>,
+    pressed_pad: Option<u64>,
     control_menu: bool,
     control_pan: Point<Pixels>,
     control_offset: Point<Pixels>,
