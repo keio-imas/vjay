@@ -223,7 +223,7 @@ pub(crate) fn register(r: &mut NodeRegistry) {
         &[
             P::new("Black", 0.0, 0.99, 0.0),
             P::new("White", 0.01, 1.0, 1.0),
-            P::new("Gamma", 0.1, 4.0, 1.0)
+            P::new("Gamma", 0.01, 4.0, 1.0)
         ]
     );
     visual!(

@@ -17,7 +17,7 @@ static D: NodeDescriptor = NodeDescriptor {
     parameters: &[
         P::new("Sync mode", 0.0, 1.0, 0.0).choices(&["By ear", "BPM ratio"]),
         P::new("Playback rate %", 0.0, 400.0, 100.0),
-        P::new("Pitch range %", 4.0, 100.0, 16.0),
+        P::new("Pitch range %", 0.01, 100.0, 16.0),
         P::new("Clip BPM", 20.0, 999.0, 120.0),
         P::new("DJ BPM", 20.0, 999.0, 120.0),
         P::new("Fine rate %", -20.0, 20.0, 0.0),
@@ -118,7 +118,7 @@ static JOG: NodeDescriptor = NodeDescriptor {
         Port::scalar("Steps").optional(),
     ],
     outputs: &[Port::scalar("Jog seconds")],
-    parameters: &[P::new("ms per step", 0.1, 100., 5.)],
+    parameters: &[P::new("ms per step", 0.001, 100., 5.)],
     capabilities: Capabilities {
         encoder_parameter: Some(0),
         ..Capabilities::NONE

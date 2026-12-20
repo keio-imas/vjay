@@ -102,6 +102,20 @@ impl Session {
             .node(control.node)
             .map_err(|e| e.to_string())?;
         if !crate::project::valid_control(&control, node, self.nodes.as_ref()) {
+            if let Some([min, max]) = control.range {
+                if !min.is_finite() || !max.is_finite() || min >= max {
+                    return Err("Enter two finite values with minimum below maximum".into());
+                }
+                if control.target == ControlTarget::Parameter
+                    && let Some(p) = self.schema(control.node).parameters.get(control.parameter)
+                    && (min < p.min || max > p.max)
+                {
+                    return Err(format!(
+                        "{} accepts values from {} to {}",
+                        p.name, p.min, p.max
+                    ));
+                }
+            }
             return Err("Invalid control binding or range".into());
         }
         let current = self

@@ -57,7 +57,7 @@ static D: NodeDescriptor = NodeDescriptor {
         P::new("Nudge step %", 0.0, 20.0, 2.0),
         P::new("Sync mode", 0.0, 1.0, 0.0).choices(&["By ear", "BPM ratio"]),
         P::new("Playback rate %", 0.0, 400.0, 100.0),
-        P::new("Pitch range %", 4.0, 100.0, 16.0),
+        P::new("Pitch range %", 0.01, 100.0, 16.0),
         P::new("Cue marker", 0.0, 1.0, 0.0),
     ],
 };

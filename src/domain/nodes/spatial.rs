@@ -16,7 +16,7 @@ static TRANSFORM: NodeDescriptor = NodeDescriptor {
     parameters: &[
         P::new("X", -1.0, 1.0, 0.0),
         P::new("Y", -1.0, 1.0, 0.0),
-        P::new("Scale", 0.1, 4.0, 1.0),
+        P::new("Scale", 0.001, 4.0, 1.0),
         P::new("Rotation", -180.0, 180.0, 0.0).wrapping(360.0),
     ],
 };
