@@ -174,3 +174,56 @@ fn osc_learning_and_argument_selection(cx: &mut TestAppContext) {
         assert_eq!(s.signal_value(node, 1), Some(0.));
     });
 }
+
+#[gpui::test]
+fn held_modifier_redirects_only_the_matching_encoder(cx: &mut TestAppContext) {
+    use vjay_application::project::{MidiMode, WidgetKind};
+    let (view, cx) = cx.add_window_view(editor);
+    view.update(cx, |e, _| {
+        let s = e.session_mut();
+        let event = |message| ControlEvent::MidiFrom {
+            source: "controller-a".into(),
+            channel: 2,
+            message,
+        };
+        let turn = |value| {
+            event(MidiMessage::Cc {
+                controller: 20,
+                value,
+            })
+        };
+        let hold = |velocity| event(MidiMessage::Note { note: 3, velocity });
+        let mut bind = |sensitivity| {
+            let id = s.add_control(WidgetKind::Slider).unwrap();
+            s.learn_control(id, 0).unwrap();
+            s.input_event(turn(0));
+            s.render_at(0.).unwrap();
+            let mut c = s
+                .project()
+                .controls
+                .iter()
+                .find(|c| c.id == id)
+                .unwrap()
+                .clone();
+            let m = c.midi[0].as_mut().unwrap();
+            m.mode = MidiMode::Relative;
+            m.sensitivity = sensitivity;
+            s.configure_control(c.clone()).unwrap();
+            c
+        };
+        let a = bind(50);
+        let b = bind(200);
+        s.learn_modifier(b.id, 0).unwrap();
+        s.input_event(hold(127));
+        s.render_at(0.).unwrap();
+        let data = serde_json::to_string(&s.project().document()).unwrap();
+        s.restore(serde_json::from_str(&data).unwrap()).unwrap();
+        s.input_settings.midi = true;
+        for msg in [turn(2), hold(127), turn(3), hold(0), turn(2)] {
+            s.input_event(msg);
+        }
+        s.render_at(0.1).unwrap();
+        assert!((s.control_value(&a) - 2. / 127.).abs() < 1e-6);
+        assert!((s.control_value(&b) - 6. / 127.).abs() < 1e-6);
+    });
+}

@@ -11,7 +11,7 @@ pub(super) struct InputState {
     pub keys: HashSet<String>,
     pub pressed: HashSet<String>,
     pub triggers: HashSet<NodeId>,
-    turns: Vec<(NodeId, i32)>,
+    turns: Vec<(NodeId, f32)>,
     pub midi: MidiState,
     pub sources: HashMap<String, MidiState>,
     pub osc: std::collections::BTreeMap<String, Vec<(u8, f32, u64)>>,
@@ -72,7 +72,7 @@ impl InputState {
             }
             ControlEvent::Turn(node, delta) => {
                 if let Some((_, total)) = self.turns.iter_mut().find(|(n, _)| *n == node) {
-                    *total = total.saturating_add(delta);
+                    *total += delta;
                 } else if self.turns.len() < vjay_domain::graph::MAX_NODES {
                     self.turns.push((node, delta));
                 }
@@ -162,7 +162,7 @@ impl vjay_domain::execution::SignalInputs for InputState {
         self.turns
             .iter()
             .find(|(n, _)| *n == node)
-            .map_or(0., |(_, d)| *d as f32)
+            .map_or(0., |(_, d)| *d)
     }
     fn trigger(&self, node: NodeId) -> bool {
         self.triggers.contains(&node)

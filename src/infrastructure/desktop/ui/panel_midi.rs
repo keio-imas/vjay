@@ -4,7 +4,9 @@ use vjay_application::project::{ControlBinding, MidiMode};
 impl Editor {
     pub(super) fn panel_mapping(&self, c: &ControlBinding, axis: usize, cx: &Context<Self>) -> Div {
         let id = c.id;
-        let listening = self.session().panel_learning() == Some((id, axis));
+        let learning = self.session().panel_learning() == Some((id, axis));
+        let modifier = learning && self.session().learning_modifier();
+        let listening = learning && !modifier;
         let encoder = self.session().schema(c.node).capabilities.encoder_parameter
             == Some(c.parameter + axis);
         let heading = if encoder {
@@ -164,6 +166,54 @@ impl Editor {
             next.source = None;
             options = options.child(change("omni", "All devices".into(), false, Some(next)));
         }
-        panel.child(modes).child(options)
+        panel = panel.child(modes).child(options);
+        if matches!(m.mode, Relative | Offset | SignMagnitude) {
+            panel = panel.child(
+                button(
+                    SharedString::from(format!("sensitivity-{axis}")),
+                    format!("Sensitivity {}%…", m.sensitivity),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_configuration(
+                        configuration::Target::Sensitivity(id, axis),
+                        window,
+                        cx,
+                    );
+                })),
+            );
+        }
+        let mut layer = row().child(
+            button(
+                SharedString::from(format!("modifier-{axis}")),
+                if modifier {
+                    "Cancel · press a button"
+                } else {
+                    "Learn modifier"
+                },
+            )
+            .text_xs()
+            .px_2()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if modifier {
+                    this.session_mut().cancel_panel_learn();
+                } else {
+                    let result = this.session_mut().learn_modifier(id, axis);
+                    this.apply(result);
+                }
+                cx.notify();
+            })),
+        );
+        if let Some(gate) = &m.modifier {
+            let mut next = m.clone();
+            next.modifier = None;
+            layer = layer.child(change("clear-mod", "Clear".into(), false, Some(next)));
+            panel = panel.child(format!(
+                "Hold Ch {} · {:?} {}",
+                gate.channel + 1,
+                gate.kind,
+                gate.number
+            ));
+        }
+        panel.child(layer)
     }
 }

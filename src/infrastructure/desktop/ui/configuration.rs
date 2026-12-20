@@ -15,6 +15,7 @@ pub(super) enum Target {
     ControlColor(u64),
     ControlRange(u64),
     MidiMap(u64, usize),
+    Sensitivity(u64, usize),
     Number(NodeId, usize),
     Property(NodeId, String),
 }
@@ -139,6 +140,15 @@ impl Editor {
                 .iter()
                 .find(|c| c.id == id)
                 .map(|c| c.label.clone())
+                .unwrap_or_default(),
+            Target::Sensitivity(id, axis) => self
+                .session()
+                .project()
+                .controls
+                .iter()
+                .find(|c| c.id == id)
+                .and_then(|c| c.midi[axis].as_ref())
+                .map(|m| m.sensitivity.to_string())
                 .unwrap_or_default(),
             Target::MidiMap(id, axis) => self
                 .session()
@@ -281,7 +291,8 @@ impl Editor {
                 }
                 self.session_mut().set_settings(id, settings)
             }
-            Target::MidiMap(id, _)
+            Target::Sensitivity(id, _)
+            | Target::MidiMap(id, _)
             | Target::ControlLabel(id)
             | Target::ControlRange(id)
             | Target::ControlColor(id) => {
@@ -293,7 +304,18 @@ impl Editor {
                     .find(|c| c.id == id)
                     .cloned()
                     .ok_or("Control no longer exists")?;
-                if let Target::MidiMap(_, axis) = target {
+                if let Target::Sensitivity(_, axis) = target {
+                    let value = text
+                        .trim()
+                        .parse::<u16>()
+                        .ok()
+                        .filter(|v| (1..=10000).contains(v))
+                        .ok_or("Enter a percentage from 1 to 10000")?;
+                    binding.midi[axis]
+                        .as_mut()
+                        .ok_or("Learn a control first")?
+                        .sensitivity = value;
+                } else if let Target::MidiMap(_, axis) = target {
                     let values = text
                         .split(',')
                         .map(|v| v.trim().parse::<u16>())
@@ -352,6 +374,7 @@ impl Editor {
             Target::Osc(_) => "OSC address",
             Target::NodeLabel(_) | Target::ControlLabel(_) => "Label",
             Target::ControlColor(_) => "Color · #RRGGBB",
+            Target::Sensitivity(_, _) => "Sensitivity % · 100 = normal",
             Target::MidiMap(_, _) => "Channel (0 = any), number, input min, input max",
             Target::ControlRange(_) => "Control range · minimum, maximum",
             Target::Number(_, _) => "Value",

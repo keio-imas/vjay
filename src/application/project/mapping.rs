@@ -26,7 +26,23 @@ impl MidiKind {
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiModifier {
+    pub source: Option<String>,
+    pub channel: u8,
+    pub kind: MidiKind,
+    pub number: u8,
+}
+
+pub fn unity_percent() -> u16 {
+    100
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MidiMapping {
+    #[serde(default = "unity_percent")]
+    pub sensitivity: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modifier: Option<MidiModifier>,
     pub source: Option<String>,
     pub channel: Option<u8>,
     pub kind: MidiKind,
@@ -55,6 +71,14 @@ impl ControlBinding {
 }
 
 impl MidiMapping {
+    pub(crate) fn matches_input(&self, channel: u8, device: Option<&str>) -> bool {
+        self.channel.is_none_or(|v| v == channel)
+            && self.source.as_deref().is_none_or(|s| Some(s) == device)
+    }
+    pub(crate) fn gain(&self) -> f32 {
+        f32::from(self.sensitivity) / 100.
+    }
+
     pub(crate) fn detents(&self, raw: u16) -> Option<i32> {
         if self.kind != MidiKind::Cc || raw > 127 {
             return None;
@@ -79,7 +103,14 @@ impl MidiMapping {
         Some(if self.invert { -delta } else { delta })
     }
     pub fn valid(&self) -> bool {
-        self.channel.is_none_or(|v| v < 16)
+        (1..=10000).contains(&self.sensitivity)
+            && self.modifier.as_ref().is_none_or(|m| {
+                matches!(m.kind, MidiKind::Note | MidiKind::Cc)
+                    && m.channel < 16
+                    && m.number < 128
+                    && m.source.as_ref().is_none_or(|s| s.len() <= 1024)
+            })
+            && self.channel.is_none_or(|v| v < 16)
             && self.number < 128
             && self.input[0] < self.input[1]
             && self.input[1] <= self.kind.max_value()
@@ -146,8 +177,9 @@ impl MidiState {
             }
             Relative | Offset | SignMagnitude => {
                 let delta = map.detents(raw)?;
-                return (delta != 0)
-                    .then(|| (current + delta as f32 * (hi - lo) / (b - a)).clamp(lo, hi));
+                return (delta != 0).then(|| {
+                    (current + delta as f32 * map.gain() * (hi - lo) / (b - a)).clamp(lo, hi)
+                });
             }
             _ => {}
         }
@@ -188,6 +220,8 @@ mod tests {
     #[test]
     fn center_edges_pickup_and_encoder_deltas() {
         let mut m = MidiMapping {
+            sensitivity: 100,
+            modifier: None,
             source: None,
             channel: None,
             number: 1,
