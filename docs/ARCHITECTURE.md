@@ -276,8 +276,11 @@ output path. Control colors and label visibility belong to project bindings.
 Window placement, panel expansion and the editing lock are transient UI state.
 The editor tracks expansion by panel because each panel has a single host.
 Only an expanded panel in the studio replaces its layout. A detached panel
-hides its own header independently. Native fullscreen belongs to the window
-and changes only through a window command or the operating system.
+hides its own header independently. Each Output window owns its keyboard focus and
+shares the studio's F11 handler. Detaching Program opens a movable window on the
+studio display so the operator can position it before entering native fullscreen.
+Opening an Output through the toolbar or Inspector uses the saved display and
+window mode. Both paths reuse the same window per feed.
 
 ## GPU execution and cache-aware data flow
 

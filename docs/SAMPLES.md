@@ -40,7 +40,7 @@ Open `10-dual-projector.vjay.json`:
 
 1. Select the **PROJECTOR A** Output node and press **Open output** in the toolbar.
 2. Select **PROJECTOR B** and press **Open output** again.
-3. Move the windows to their displays and enable fullscreen as needed.
+3. Move each window to its display and press **F11** in that window to toggle fullscreen.
 
 Program shows A. The independent B window displays this feed:
 

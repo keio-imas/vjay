@@ -10,8 +10,9 @@ Open **Settings** in the toolbar, or press **Cmd+,** / **Ctrl+,**.
   Device default is available for rate and buffer size. Unsupported device configurations
   are rejected. The chosen device is used by both Audio Out and Cue / Headphones.
 - **Video:** render width and height, requested frame rate, vertical sync, output display,
-  and windowed or fullscreen output. Applying destination changes reopens existing Output
-  windows; their graph connections and independent feeds are retained.
+  and the window mode for **Open output**. Applying destination changes reopens existing
+  Output windows and retains their feeds. Use the Program header's outward arrow for
+  manual placement, then press **F11** on the target display.
 - **Video → Editor previews:** separate frame rate limits for **Program** and **Node
   previews**. Defaults are 60 Hz and 30 Hz. **Follow render rate** removes the additional
   preview limit, so a 120 Hz render target also requests 120 Hz previews. A numeric limit

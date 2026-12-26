@@ -27,7 +27,7 @@ to fill the current window with that panel. The studio toolbar and panel header 
 Move the pointer to the top edge to reveal the header. Click the inward corners
 or press Esc to restore the previous layout. Esc dismisses an open menu or dialog first.
 
-**F11** toggles native fullscreen for the focused studio or detached panel window.
+**F11** toggles native fullscreen for the focused studio, detached panel, or Output window.
 Panel expansion and native fullscreen are independent. For example, expand Control Panel
 in a window, then press F11 to fill the display. Press F11 again to keep just Control Panel
 in the window, or press Esc to restore the studio layout without leaving native fullscreen.
@@ -35,8 +35,12 @@ in the window, or press Esc to restore the studio layout without leaving native 
 Use the outward arrow to open a panel in another window. Control Panel, Nodes, and Project share
 the same project and playback clock. Click the inward arrow or close the panel window to
 return it to the studio. Each detached panel can expand independently.
-Program opens the project's main output using the video output settings.
-Window placement and fullscreen state apply only to the current session.
+
+To place Program on a projector, click the outward arrow in the Program header.
+The main output opens in a movable window on the studio display. Drag its title bar
+to the projector and press **F11**. Press **F11** again to move it back.
+If the feed is already fullscreen, the arrow restores its existing window.
+These actions leave the saved video settings unchanged.
 
 ## Patch editing
 
@@ -136,8 +140,10 @@ set Decimals to 1 and connect Text to the Text node.
 1. Add one Output node per independent feed and connect its Image input.
 2. Select the first Output and press **Open output** in the toolbar or its Inspector.
 3. Select another Output and repeat.
-4. Move each window to the intended display and use fullscreen as needed.
+4. If a window opens fullscreen, press **F11** to restore it. Drag it to the intended
+   display, then press **F11** in that window to fill the display.
 
+**Open output** uses the display and window mode in **Settings → Video** for new windows.
 Opening the same Output again activates its existing window. With no Output selected,
 the toolbar opens the Program output. **Use as Program output** selects the editor's
 Program view; independent windows keep their own feeds. Shared upstream processing runs

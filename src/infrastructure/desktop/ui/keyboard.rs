@@ -1,6 +1,21 @@
 use super::*;
 use vjay_application::control_io::ControlEvent;
 
+pub(super) fn handle_fullscreen(
+    event: &KeyDownEvent,
+    window: &mut Window,
+    cx: &mut gpui::App,
+) -> bool {
+    if event.keystroke.key != "f11" || event.keystroke.modifiers != gpui::Modifiers::none() {
+        return false;
+    }
+    if !event.is_held {
+        window.toggle_fullscreen();
+    }
+    cx.stop_propagation();
+    true
+}
+
 impl Editor {
     pub(super) fn key_down(
         &mut self,
@@ -8,11 +23,7 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if event.keystroke.key == "f11" && event.keystroke.modifiers == gpui::Modifiers::none() {
-            if !event.is_held {
-                window.toggle_fullscreen();
-            }
-            cx.stop_propagation();
+        if handle_fullscreen(event, window, cx) {
             return;
         }
         if event.keystroke.key == "escape" {

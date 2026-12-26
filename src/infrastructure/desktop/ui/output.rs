@@ -1,6 +1,11 @@
 use super::*;
 use crate::gpu::presentation::PreviewBounds;
 
+enum Placement {
+    Configured,
+    Detached(Option<gpui::DisplayId>),
+}
+
 pub(super) struct OutputView {
     preview: SharedPreview,
     _editor: Entity<Editor>,
@@ -23,9 +28,26 @@ impl Editor {
         self.open_output_node(source, cx);
     }
     pub(super) fn open_output_node(&mut self, source: NodeId, cx: &mut Context<Self>) {
+        self.show_output_node(source, Placement::Configured, cx);
+    }
+    pub(super) fn detach_output_node(
+        &mut self,
+        source: NodeId,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let display = window.display(cx).map(|display| display.id());
+        self.show_output_node(source, Placement::Detached(display), cx);
+    }
+    fn show_output_node(&mut self, source: NodeId, placement: Placement, cx: &mut Context<Self>) {
         if let Some((_, handle)) = self.output_windows.iter().find(|(id, _)| *id == source)
             && handle
-                .update(cx, |_, window, _| window.activate_window())
+                .update(cx, |_, window, _| {
+                    if matches!(placement, Placement::Detached(_)) && window.is_fullscreen() {
+                        window.toggle_fullscreen();
+                    }
+                    window.activate_window();
+                })
                 .is_ok()
         {
             return;
@@ -38,16 +60,21 @@ impl Editor {
         };
         let editor = cx.entity();
         let extent = self.output_extent.clone();
-        let settings = self.session().preferences().video.clone();
-        let display = cx
-            .displays()
-            .into_iter()
-            .find(|d| d.uuid().is_ok_and(|id| id.to_string() == settings.display));
-        let display_id = display.as_ref().map(|d| d.id());
+        let (display_id, fullscreen) = match placement {
+            Placement::Detached(display) => (display, false),
+            Placement::Configured => {
+                let settings = &self.session().preferences().video;
+                let display = cx
+                    .displays()
+                    .into_iter()
+                    .find(|d| d.uuid().is_ok_and(|id| id.to_string() == settings.display));
+                (display.map(|d| d.id()), settings.fullscreen)
+            }
+        };
         let bounds = Bounds::centered(display_id, size(px(960.0), px(540.0)), cx);
         let opened = cx.open_window(
             WindowOptions {
-                window_bounds: Some(if settings.fullscreen {
+                window_bounds: Some(if fullscreen {
                     WindowBounds::Fullscreen(bounds)
                 } else {
                     WindowBounds::Windowed(bounds)
@@ -61,7 +88,10 @@ impl Editor {
             },
             move |window, cx| {
                 let preview = factory.create(window, source);
+                let focus = cx.focus_handle();
+                window.focus(&focus, cx);
                 cx.new(|_| OutputRoot {
+                    focus,
                     view: preview.map(|preview| OutputView {
                         preview,
                         _editor: editor,
@@ -78,22 +108,28 @@ impl Editor {
     }
 }
 pub(super) struct OutputRoot {
+    focus: FocusHandle,
     view: PortResult<OutputView>,
 }
 impl Render for OutputRoot {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let Ok(view) = &self.view else {
-            return div()
-                .p_4()
-                .child(self.view.as_ref().err().cloned().unwrap_or_default())
-                .into_any_element();
+        let root = div()
+            .size_full()
+            .track_focus(&self.focus)
+            .on_key_down(|event, window, cx| {
+                keyboard::handle_fullscreen(event, window, cx);
+            })
+            .when(!window.is_fullscreen(), |root| {
+                root.window_control_area(gpui::WindowControlArea::Drag)
+            });
+        let view = match &self.view {
+            Ok(view) => view,
+            Err(error) => return root.p_4().child(error.clone()).into_any_element(),
         };
         let preview = view.preview.clone();
         let extent = view.extent.get();
         window.request_animation_frame();
-        div()
-            .size_full()
-            .bg(rgb(0x000000))
+        root.bg(rgb(0x000000))
             .child(
                 canvas(
                     move |_, _, _| (),

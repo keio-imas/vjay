@@ -261,6 +261,7 @@ mod extensions;
 mod keyboard;
 mod midi;
 mod node_creation;
+mod output_windows;
 mod parameters;
 mod selection;
 mod slider;

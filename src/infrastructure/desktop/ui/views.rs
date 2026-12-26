@@ -54,7 +54,7 @@ impl Editor {
                     if floating {
                         "Dock panel"
                     } else if view == View::Program {
-                        "Open program output"
+                        "Open Program in a movable window (F11 for fullscreen)"
                     } else {
                         "Open in separate window"
                     },
@@ -68,7 +68,7 @@ impl Editor {
                         if expanded {
                             this.collapse_panel(view);
                         }
-                        this.pop_view(view, cx);
+                        this.pop_view(view, window, cx);
                     }
                 })),
             )
@@ -147,10 +147,10 @@ impl Editor {
             cx.notify();
         }
     }
-    fn pop_view(&mut self, view: View, cx: &mut Context<Self>) {
+    fn pop_view(&mut self, view: View, window: &Window, cx: &mut Context<Self>) {
         if view == View::Program {
             if let Some(node) = self.session().root_output() {
-                self.open_output_node(node, cx);
+                self.detach_output_node(node, window, cx);
             } else {
                 self.message = "Add an Output node first".into();
                 cx.notify();
