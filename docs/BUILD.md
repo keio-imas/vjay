@@ -267,7 +267,11 @@ an executable. You can also enter the folder containing it. **Check paths** test
 file availability, not tool versions. **Apply** saves these settings for the next launch.
 With **Auto-detect** off, empty fields use PATH only. With it on, macOS and Linux
 check the project virtual environment for yt-dlp, then PATH and common installation
-folders including Homebrew. Automatic JavaScript discovery prefers Deno.
+folders including Homebrew. With the JavaScript field empty, VJAY passes both
+detected runtimes to yt-dlp. A folder limits the search to that folder. yt-dlp
+can use Node.js when the installed Deno is too old. Selecting a specific binary
+pins that runtime. If an import reports a missing runtime, clear an outdated
+override or select a supported binary, apply the change and restart VJAY.
 
 Windows builds can use the [WinGet portable package locations](https://github.com/microsoft/winget-cli/blob/master/doc/specs/%23182%20-%20Support%20for%20installation%20of%20portable%20standalone%20apps.md).
 Restart VJAY after installing tools. The Windows release checks the following locations in order.

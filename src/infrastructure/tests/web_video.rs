@@ -4,7 +4,8 @@ use std::{
     time::{Duration, Instant},
 };
 use vjay_application::{
-    asset_sources::AssetSourceFactory, media::FrameDelivery, ports::*, session::Session,
+    asset_sources::AssetSourceFactory, dependencies::DependencyResolver, media::FrameDelivery,
+    ports::*, session::Session,
 };
 use vjay_domain::{
     builtins::{ids, registry},
@@ -12,18 +13,11 @@ use vjay_domain::{
     graph::Connection,
 };
 use vjay_infrastructure::{
-    gpu::WgpuRuntimeFactory, media::FfmpegDecoderFactory, storage::JsonProjectStore,
+    gpu::WgpuRuntimeFactory,
+    media::{FfmpegDecoderFactory, dependencies::MediaTools},
+    storage::JsonProjectStore,
     web_media::YtdlpAssetFactory,
 };
-fn executable() -> PathBuf {
-    std::env::var_os("VJAY_TEST_YTDLP")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            vjay_infrastructure::web_media::default_executable(
-                &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."),
-            )
-        })
-}
 #[test]
 fn url_source_rejects_file_urls_before_starting_workers() {
     let f = YtdlpAssetFactory::new("unused".into(), "ffmpeg".into());
@@ -48,9 +42,19 @@ fn youtube_url_is_cached_and_rendered_through_the_gpu_video_decoder() {
     let url = std::env::var("VJAY_TEST_URL")
         .unwrap_or_else(|_| "https://www.youtube.com/watch?v=jNQXAC9IVRw".into());
     let dir = tempfile::tempdir().unwrap();
+    let [ffmpeg, _, downloader, js] = MediaTools {
+        project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."),
+        overrides: [
+            None,
+            None,
+            std::env::var_os("VJAY_TEST_YTDLP").map(PathBuf::from),
+            std::env::var_os("VJAY_TEST_JS").map(PathBuf::from),
+        ],
+    }
+    .resolve(&Default::default());
     let factory = Arc::new(
-        YtdlpAssetFactory::new(executable(), "ffmpeg".into())
-            .with_javascript(std::env::var_os("VJAY_TEST_JS").map(PathBuf::from))
+        YtdlpAssetFactory::new(downloader.path, ffmpeg.path)
+            .with_javascript(js.candidates().cloned())
             .with_cache(dir.path().into()),
     );
     let media = Arc::new(FfmpegDecoderFactory::videotoolbox(

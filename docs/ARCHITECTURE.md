@@ -634,7 +634,10 @@ steady selection uses an indexed reference-counted string. Changed text invalida
 prepared Text image, while unchanged text preserves its image revision. No scheduler
 branch names Text Stream or Data Mosh.
 
-The URL asset adapter explicitly enables Node.js for yt-dlp's JavaScript challenges and
+The dependency resolver supplies both Deno and Node.js paths when available. An
+explicit binary selection pins a single runtime. The URL asset adapter passes the
+candidates to yt-dlp in one invocation so its own compatibility checks can skip
+unsupported versions without launching probes on the UI thread. The adapter
 selects H.264 in MP4 for native playback. Cache migration, downloading and optional audio
 conversion run behind `AssetSourceFactory` on a bounded cancellable worker. The media
 factory receives the resulting file through the same port as a local video; application

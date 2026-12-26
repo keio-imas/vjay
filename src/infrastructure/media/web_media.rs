@@ -35,7 +35,7 @@ pub fn default_executable(root: &std::path::Path) -> PathBuf {
 pub struct YtdlpAssetFactory {
     state: Arc<cache::State>,
     executable: PathBuf,
-    javascript: Option<PathBuf>,
+    javascript: Vec<PathBuf>,
     ffmpeg: PathBuf,
 }
 impl YtdlpAssetFactory {
@@ -45,12 +45,12 @@ impl YtdlpAssetFactory {
                 std::env::temp_dir().join("vjay-web-video-v1"),
             )),
             executable,
-            javascript: None,
+            javascript: Vec::new(),
             ffmpeg,
         }
     }
-    pub fn with_javascript(mut self, path: Option<PathBuf>) -> Self {
-        self.javascript = path;
+    pub fn with_javascript(mut self, paths: impl IntoIterator<Item = PathBuf>) -> Self {
+        self.javascript = paths.into_iter().collect();
         self
     }
     pub fn with_cache(mut self, path: PathBuf) -> Self {

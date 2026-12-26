@@ -111,8 +111,16 @@ impl DependencyResolver for MediaTools {
             let explicit = cli.or_else(|| (!typed.is_empty()).then(|| Path::new(typed)));
             let js = TOOLS[i].0 == "javascript";
             let mut path = self.lookup(if js { "deno" } else { TOOLS[i].0 }, s.automatic, explicit);
-            if js && !executable(&path) && explicit.is_none_or(Path::is_dir) {
-                path = self.lookup("node", s.automatic, explicit);
+            // yt-dlp checks runtime compatibility on the import worker. A binary
+            // override pins one runtime, while a folder can supply both.
+            let mut fallback = None;
+            if js && explicit.is_none_or(Path::is_dir) {
+                let node = self.lookup("node", s.automatic, explicit);
+                if !executable(&path) {
+                    path = node;
+                } else if executable(&node) {
+                    fallback = Some(node);
+                }
             }
             let found = executable(&path)
                 && (!js
@@ -121,6 +129,7 @@ impl DependencyResolver for MediaTools {
                     }));
             Tool {
                 path,
+                fallback,
                 found,
                 from_cli: cli.is_some(),
             }
@@ -131,6 +140,38 @@ impl DependencyResolver for MediaTools {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn runtime_folder_offers_both_candidates_but_binary_pins_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let tools = MediaTools {
+            project: dir.path().into(),
+            overrides: Default::default(),
+        };
+        let binary = |name| {
+            let file = dir
+                .path()
+                .join(format!("{name}{}", env::consts::EXE_SUFFIX));
+            std::fs::write(&file, b"").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            file
+        };
+        let mut settings = DependencySettings::default();
+        settings.paths[3] = dir.path().display().to_string();
+        let node = binary("node");
+        assert!(tools.resolve(&settings)[3].candidates().eq([&node]));
+        let deno = binary("deno");
+        assert!(tools.resolve(&settings)[3].candidates().eq([&deno, &node]));
+        for pinned in [&deno, &node] {
+            settings.paths[3] = pinned.display().to_string();
+            assert!(tools.resolve(&settings)[3].candidates().eq([pinned]));
+        }
+    }
+
     #[test]
     fn overrides_win_and_invalid_manual_paths_do_not_silently_fall_back() {
         let dir = tempfile::tempdir().unwrap();

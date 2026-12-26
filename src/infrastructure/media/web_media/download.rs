@@ -2,7 +2,7 @@ use super::cache;
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
         Arc, Mutex,
@@ -22,6 +22,27 @@ pub(super) fn terminate(child: &mut Child) {
     }
     let _ = child.kill();
 }
+fn javascript_args(command: &mut Command, paths: &[PathBuf]) {
+    if paths.is_empty() {
+        command.args(["--js-runtimes", "node"]);
+        return;
+    }
+    // Reset the default Deno entry once, before registering either candidate.
+    command.arg("--no-js-runtimes");
+    for path in paths {
+        let engine = if path
+            .file_stem()
+            .is_some_and(|n| n.eq_ignore_ascii_case("deno"))
+        {
+            "deno"
+        } else {
+            "node"
+        };
+        let mut spec = std::ffi::OsString::from(format!("{engine}:"));
+        spec.push(path);
+        command.arg("--js-runtimes").arg(spec);
+    }
+}
 pub(super) fn run(
     tools: &super::YtdlpAssetFactory,
     url: &str,
@@ -32,21 +53,7 @@ pub(super) fn run(
 ) -> PortResult<()> {
     let ffmpeg = &tools.ffmpeg;
     let mut command = Command::new(&tools.executable);
-    if let Some(path) = &tools.javascript {
-        let engine = if path
-            .file_stem()
-            .is_some_and(|n| n.eq_ignore_ascii_case("deno"))
-        {
-            "deno"
-        } else {
-            "node"
-        };
-        command
-            .args(["--no-js-runtimes", "--js-runtimes"])
-            .arg(format!("{engine}:{}", path.display()));
-    } else {
-        command.args(["--js-runtimes", "node"]);
-    }
+    javascript_args(&mut command, &tools.javascript);
     command
         .args([
             "--ignore-config",
@@ -70,7 +77,6 @@ pub(super) fn run(
             "mp4",
             "--remux-video",
             "mp4",
-
         ])
         .arg("-f")
         .arg(format!(
@@ -205,5 +211,24 @@ fn tail(path: &Path) -> String {
     let _ = f.seek(SeekFrom::Start(length.saturating_sub(4096)));
     let mut bytes = Vec::new();
     let _ = f.take(4096).read_to_end(&mut bytes);
-    String::from_utf8_lossy(&bytes).trim().to_string()
+    failure_summary(&String::from_utf8_lossy(&bytes))
 }
+
+fn failure_summary(log: &str) -> String {
+    // The status bar fits one line. Keep the actual failure ahead of warnings.
+    let mut lines = log.lines().rev().map(str::trim).filter(|s| !s.is_empty());
+    let error = lines
+        .clone()
+        .find_map(|line| line.strip_prefix("ERROR:").map(str::trim));
+    if log.contains("No supported JavaScript runtime") {
+        let hint = "Select Deno 2.3+ or Node.js 22+ in Settings > Dependencies.";
+        return error.map_or_else(|| hint.into(), |message| format!("{message} · {hint}"));
+    }
+    error
+        .or_else(|| lines.next())
+        .unwrap_or("Check the URL and network connection")
+        .into()
+}
+
+#[cfg(test)]
+mod tests;

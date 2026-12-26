@@ -117,7 +117,7 @@ fn run() -> PortResult<()> {
     if !absent.is_empty() {
         eprintln!("VJAY: Missing external tools: {absent}. Open Settings > Dependencies.");
     }
-    let [ffmpeg, ffprobe, ytdlp, js] = tools.clone().map(|t| t.path);
+    let [ffmpeg, ffprobe, ytdlp, _] = tools.clone().map(|t| t.path);
     let headless_settings = settings.clone();
     let video_io = Arc::new(video_io);
     let headless_video_io = video_io.clone();
@@ -138,7 +138,7 @@ fn run() -> PortResult<()> {
     let headless_text = text_images.clone();
     let web_assets: Arc<dyn vjay_application::asset_sources::AssetSourceFactory> = Arc::new(
         vjay_infrastructure::web_media::YtdlpAssetFactory::new(ytdlp, ffmpeg.clone())
-            .with_javascript(tools[3].found.then_some(js)),
+            .with_javascript(tools[3].candidates().cloned()),
     );
     let files: Arc<dyn vjay_application::asset_sources::AssetSourceFactory> =
         Arc::new(vjay_infrastructure::file_collection::FileCollectionFactory::default());

@@ -164,7 +164,12 @@ impl Editor {
             };
             let detail = checked
                 .filter(|t| t.found)
-                .map(|t| t.path.display().to_string())
+                .map(|t| {
+                    t.candidates()
+                        .map(|p| p.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(" · ")
+                })
                 .unwrap_or_else(|| match i {
                     0 => "Media decoding and merging".into(),
                     1 => "Media metadata".into(),

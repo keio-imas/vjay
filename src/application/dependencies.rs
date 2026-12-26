@@ -27,8 +27,17 @@ impl Default for DependencySettings {
 #[derive(Clone, Debug, Default)]
 pub struct Tool {
     pub path: PathBuf,
+    pub fallback: Option<PathBuf>,
     pub found: bool,
     pub from_cli: bool,
+}
+impl Tool {
+    pub fn candidates(&self) -> impl Iterator<Item = &PathBuf> {
+        self.found
+            .then_some(&self.path)
+            .into_iter()
+            .chain(&self.fallback)
+    }
 }
 pub type Report = [Tool; 4];
 
