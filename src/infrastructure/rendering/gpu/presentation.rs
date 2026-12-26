@@ -1,3 +1,4 @@
+use vjay_application::compiler::PreviewHost;
 use vjay_application::ports::PortResult;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -40,8 +41,8 @@ pub trait GpuPresentation {
     ) {
         self.set_node_bounds(node, (!regions.is_empty()).then_some(bounds));
     }
-    fn begin_nodes_frame(&mut self) {}
-    fn finish_nodes_frame(&mut self) {}
+    fn begin_nodes_frame(&mut self, _host: PreviewHost) {}
+    fn finish_nodes_frame(&mut self, _host: PreviewHost) {}
     fn prepare_outputs(
         &mut self,
         _device: &wgpu::Device,
@@ -52,7 +53,7 @@ pub trait GpuPresentation {
     fn prepare_nodes(
         &mut self,
         _device: &wgpu::Device,
-        _nodes: &[(vjay_domain::graph::NodeId, wgpu::TextureView)],
+        _nodes: &[(vjay_domain::graph::NodeId, wgpu::TextureView, PreviewHost)],
     ) -> PortResult<()> {
         Ok(())
     }
@@ -62,7 +63,7 @@ pub trait GpuPresentation {
         _bounds: Option<PreviewBounds>,
     ) {
     }
-    fn set_nodes_hidden(&mut self, _hidden: bool) {}
+    fn set_nodes_hidden(&mut self, _host: PreviewHost, _hidden: bool) {}
     fn encode_node(
         &mut self,
         _index: usize,

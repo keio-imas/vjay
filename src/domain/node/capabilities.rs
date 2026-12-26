@@ -13,9 +13,11 @@ pub enum WidgetKind {
     Label,
     Files,
     Menu,
+    VideoPreview,
+    Waveform,
 }
 impl WidgetKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Slider,
         Self::Knob,
         Self::Toggle,
@@ -26,6 +28,8 @@ impl WidgetKind {
         Self::Label,
         Self::Files,
         Self::Menu,
+        Self::VideoPreview,
+        Self::Waveform,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -39,6 +43,8 @@ impl WidgetKind {
             Self::Label => "Label",
             Self::Files => "Files",
             Self::Menu => "Menu",
+            Self::VideoPreview => "Video preview",
+            Self::Waveform => "Waveform",
         }
     }
 }
@@ -61,6 +67,7 @@ pub struct AudioInput {
 pub enum AudioRecipe {
     Source,
     Mix(&'static [AudioInput]),
+    Monitor { input: usize },
     Sink { input: usize, gain: usize },
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,6 +141,7 @@ pub struct Capabilities {
     pub file_input: Option<usize>,
     pub still_image: bool,
     pub annotation: bool,
+    pub panel_preview: Option<usize>,
     pub program_output: Option<usize>,
     pub media: Option<MediaBinding>,
     pub audio: Option<AudioRecipe>,
@@ -157,6 +165,7 @@ impl Capabilities {
         file_input: None,
         still_image: false,
         annotation: false,
+        panel_preview: None,
         program_output: None,
         media: None,
         audio: None,

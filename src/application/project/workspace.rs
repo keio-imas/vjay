@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 pub struct WorkspaceLayout {
     #[serde(default = "default_zoom")]
     pub patch_zoom: f32,
+    #[serde(default)]
+    pub seek: SeekOptions,
     #[serde(default = "default_zoom")]
     pub control_zoom: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -22,6 +24,7 @@ impl Default for WorkspaceLayout {
     fn default() -> Self {
         Self {
             patch_zoom: 1.0,
+            seek: Default::default(),
             control_zoom: 1.0,
             control_canvas: None,
             control_grid: false,
@@ -48,6 +51,7 @@ impl WorkspaceLayout {
             && self
                 .control_canvas
                 .is_none_or(|size| size.into_iter().all(|n| (100.0..=20000.0).contains(&n)))
+            && self.seek.is_valid()
             && (0.25..=4.0).contains(&self.control_zoom)
             && (0.25..=4.0).contains(&self.patch_zoom)
             && (120.0..=600.0).contains(&self.library_width)
@@ -59,4 +63,51 @@ impl WorkspaceLayout {
 
 fn default_zoom() -> f32 {
     1.0
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub enum SeekMode {
+    #[default]
+    Absolute,
+    Relative,
+    Off,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SeekOptions {
+    pub mode: SeekMode,
+    pub absolute: f32,
+    pub relative: f32,
+}
+impl Default for SeekOptions {
+    fn default() -> Self {
+        Self {
+            mode: SeekMode::Absolute,
+            absolute: 1.,
+            relative: 0.1,
+        }
+    }
+}
+impl SeekOptions {
+    pub fn is_valid(self) -> bool {
+        [self.absolute, self.relative]
+            .into_iter()
+            .all(|v| (0.001..=4.).contains(&v))
+    }
+    pub fn with_sensitivity(mut self, value: f32) -> Self {
+        match self.mode {
+            SeekMode::Absolute => self.absolute = value,
+            SeekMode::Relative => self.relative = value,
+            SeekMode::Off => {}
+        }
+        self
+    }
+    pub fn sensitivity(self) -> f32 {
+        match self.mode {
+            SeekMode::Absolute => self.absolute,
+            SeekMode::Relative => self.relative,
+            SeekMode::Off => 0.,
+        }
+    }
 }

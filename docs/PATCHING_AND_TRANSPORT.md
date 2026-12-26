@@ -65,6 +65,34 @@ position again performs another seek. You can create and connect these nodes you
 refuses to replace an existing Seek position connection. The same arrangement works through
 subpatch In / Out ports.
 
+### Waveform seeking
+
+Add a **Waveform** card in Control Panel or pin **Audio Waveform → Seek position**.
+For display only, connect `Video.Audio` to `Audio Waveform.Audio`. Leave **Seek off**
+selected. The waveform covers the selected playback range and tracks the playhead.
+The time display uses absolute source seconds.
+
+For mouse seeking, connect both return cables and click **Seek off** to enable **Absolute**.
+
+- `Audio Waveform.Seek` → `Video.Seek position`
+- `Audio Waveform.Request` → `Video.Seek`
+
+Click the mode on the card to cycle through these settings. Seek Control sliders have the
+same settings under **Mouse seek** in their Control Inspector. The media Inspector’s own
+transport bar has separate project-wide settings.
+
+| Mouse mode | Click | Drag |
+| --- | --- | --- |
+| Absolute | Jump to the pointer | Move from that point at the absolute sensitivity |
+| Relative | Keep the playhead in place | Move from the current playhead at the relative sensitivity |
+| Seek off | No seek | No seek |
+
+**−** halves the sensitivity and **+** doubles it. Click the multiplier to enter a value
+from 0.001 to 4. At 1× a full-width drag covers the entire playback range. Relative
+starts at 0.1×. Hold Shift before pressing to skip the jump, or while dragging for
+one tenth of the selected sensitivity. Each mode keeps its multiplier when switched off.
+These settings affect mouse input only. MIDI and graph commands continue to work.
+
 ### Show playback state on a button
 
 Connect **Feedback Button → Trigger** to **Video → Toggle play**. Connect the

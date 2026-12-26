@@ -64,7 +64,10 @@ impl ControlBinding {
         }
         match self.widget {
             WidgetKind::XYPad => 2,
-            WidgetKind::Label | WidgetKind::Meter | WidgetKind::Files => 0,
+            WidgetKind::Label
+            | WidgetKind::Meter
+            | WidgetKind::Files
+            | WidgetKind::VideoPreview => 0,
             _ => 1,
         }
     }

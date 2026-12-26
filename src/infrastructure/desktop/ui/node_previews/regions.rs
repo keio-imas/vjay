@@ -11,7 +11,11 @@ fn intersection(a: R, b: R) -> Option<R> {
         height,
     })
 }
-pub(super) fn visible(bounds: R, viewport: R, occluders: impl Iterator<Item = R>) -> Vec<R> {
+pub(in crate::desktop::ui) fn visible(
+    bounds: R,
+    viewport: R,
+    occluders: impl Iterator<Item = R>,
+) -> Vec<R> {
     let Some(initial) = intersection(bounds, viewport) else {
         return Vec::new();
     };

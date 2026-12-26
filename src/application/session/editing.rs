@@ -188,11 +188,33 @@ impl Session {
         } else {
             WidgetKind::Slider
         };
+        if widget == WidgetKind::VideoPreview
+            && self
+                .project
+                .controls
+                .iter()
+                .any(|c| c.node == node && c.widget == widget)
+        {
+            return Err("Already pinned. Add a second Video Preview to mirror this input.".into());
+        }
         self.pin_binding(ControlBinding {
             node,
             parameter,
             widget,
-            size: Point { x: 240.0, y: 100.0 },
+            size: match widget {
+                WidgetKind::Waveform => Point { x: 480., y: 136. },
+                WidgetKind::VideoPreview => Point { x: 320., y: 206. },
+                _ => Point { x: 240., y: 100. },
+            },
+            display: if widget == WidgetKind::Waveform {
+                crate::value_display::ControlDisplay {
+                    format: crate::value_display::ValueFormat::Timecode,
+                    output: Some(3),
+                    total_output: Some(4),
+                }
+            } else {
+                Default::default()
+            },
             ..Default::default()
         })
     }

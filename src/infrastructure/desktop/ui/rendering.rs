@@ -64,26 +64,40 @@ impl Render for Editor {
             .or(session.media_status())
             .unwrap_or("")
             .to_owned();
-        let owns_nodes = if self.detached.contains(&View::Project) {
-            floating == Some(View::Project)
-        } else {
-            floating.is_none()
+        use vjay_application::compiler::PreviewHost;
+        let owns = |view| {
+            if self.detached.contains(&view) {
+                floating == Some(view)
+            } else {
+                floating.is_none()
+            }
         };
-        if owns_nodes && let Some(preview) = &self.preview {
-            preview.borrow_mut().set_nodes_hidden(
-                !show_patch
-                    || self.settings.is_some()
-                    || self.configuration.is_some()
-                    || self.insert_menu.is_some()
-                    || self.patch_menu.is_some()
-                    || self.category_menu
-                    || self.control_menu
-                    || self.palette.is_some()
-                    || self.parameter_menu.is_some()
-                    || self.binding_picker.is_some()
-                    || self.font_picker.is_some(),
-            );
-            preview.borrow_mut().begin_nodes_frame();
+        let hosts = [
+            (PreviewHost::Project, owns(View::Project), show_patch),
+            (
+                PreviewHost::Controls,
+                owns(View::Controls),
+                single.is_none_or(|v| v == View::Controls),
+            ),
+        ];
+        if let Some(preview) = &self.preview {
+            let obscured = self.settings.is_some()
+                || self.configuration.is_some()
+                || self.insert_menu.is_some()
+                || self.patch_menu.is_some()
+                || self.category_menu
+                || self.control_menu
+                || self.palette.is_some()
+                || self.parameter_menu.is_some()
+                || self.binding_picker.is_some()
+                || self.font_picker.is_some();
+            let mut group = preview.borrow_mut();
+            for (host, owned, show) in hosts {
+                if owned {
+                    group.set_nodes_hidden(host, !show || obscured);
+                    group.begin_nodes_frame(host);
+                }
+            }
         }
         if floating.is_none()
             && let Some(preview) = &self.preview
@@ -98,11 +112,7 @@ impl Render for Editor {
                     || session.plan().is_some_and(|p| !p.program_active),
             );
         }
-        let node_previews = if owns_nodes {
-            self.preview.clone()
-        } else {
-            None
-        };
+        let node_previews = self.preview.clone();
         div()
             .id("studio")
             .relative()
@@ -250,7 +260,11 @@ impl Render for Editor {
                     |_, _, _| (),
                     move |_, _, _, _| {
                         if let Some(p) = &node_previews {
-                            p.borrow_mut().finish_nodes_frame();
+                            for (host, owned, _) in hosts {
+                                if owned {
+                                    p.borrow_mut().finish_nodes_frame(host);
+                                }
+                            }
                         }
                     },
                 )

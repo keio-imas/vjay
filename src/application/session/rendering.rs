@@ -117,6 +117,8 @@ impl Session {
         }
         // Control envelopes and input pulses keep running while media transport is paused.
         self.timeline.publish(&mut self.signals);
+        self.audio_plan
+            .publish_monitors(&mut self.signals, &self.timeline, self.audio.as_ref());
         self.signals.tick(control_seconds);
         self.asset_sources.tick(&self.signals);
         for (node, path, still) in self.file_media.changes(&self.signals) {
@@ -242,9 +244,11 @@ impl Session {
                 .position(|s| s.node == *source && s.output == *port)
             {
                 let index = candidate.previews.len();
-                candidate
-                    .previews
-                    .push(crate::compiler::RenderPreview { node: *node, step });
+                candidate.previews.push(crate::compiler::RenderPreview {
+                    node: *node,
+                    step,
+                    host: crate::compiler::PreviewHost::Project,
+                });
                 candidate.steps[step].extra_previews.push(index);
             }
         }
@@ -255,7 +259,7 @@ impl Session {
                     .previews
                     .iter()
                     .zip(&candidate.previews)
-                    .any(|(a, b)| a.node != b.node || a.step != b.step)
+                    .any(|(a, b)| a.node != b.node || a.step != b.step || a.host != b.host)
                 || old.texture_count != candidate.texture_count
                 || old.output_slot != candidate.output_slot
                 || old.previews.len() != candidate.previews.len()

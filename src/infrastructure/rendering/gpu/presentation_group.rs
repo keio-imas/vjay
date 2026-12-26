@@ -3,6 +3,7 @@ use std::{
     cell::RefCell,
     rc::{Rc, Weak},
 };
+use vjay_application::compiler::PreviewHost;
 use vjay_application::ports::PortResult;
 use vjay_application::preferences::PreviewFrameRates;
 mod pacing;
@@ -24,9 +25,9 @@ pub struct PresentationGroup {
     device: Option<wgpu::Device>,
     nodes: Vec<NodeSurface>,
     node_factory: Option<Box<dyn super::presentation::NodePreviewFactory>>,
-    floating_factory: Option<Box<dyn super::presentation::NodePreviewFactory>>,
-    node_sources: Vec<(vjay_domain::graph::NodeId, wgpu::TextureView)>,
-    nodes_hidden: bool,
+    floating_factories: [Option<Box<dyn super::presentation::NodePreviewFactory>>; 2],
+    node_sources: Vec<(vjay_domain::graph::NodeId, wgpu::TextureView, PreviewHost)>,
+    nodes_hidden: [bool; 2],
     preview_rates: PreviewFrameRates,
     program_pacing: PreviewPacer,
 }
@@ -41,9 +42,9 @@ impl PresentationGroup {
             device: None,
             nodes: Vec::new(),
             node_factory: None,
-            floating_factory: None,
+            floating_factories: [None, None],
             node_sources: Vec::new(),
-            nodes_hidden: false,
+            nodes_hidden: [false; 2],
             preview_rates: PreviewFrameRates::default(),
             program_pacing: PreviewPacer::new(PreviewFrameRates::default().program),
         }
@@ -52,12 +53,13 @@ impl PresentationGroup {
         self.node_factory = Some(factory);
     }
     // Only native child surfaces move. Reuse the compiled graph's GPU texture views.
-    pub fn set_project_host(
+    pub fn set_preview_host(
         &mut self,
+        host: PreviewHost,
         factory: Option<Box<dyn super::presentation::NodePreviewFactory>>,
     ) -> PortResult<()> {
-        self.floating_factory = factory;
-        self.nodes.clear();
+        self.floating_factories[host as usize] = factory;
+        self.nodes.retain(|node| node.host != host);
         if let Some(device) = self.device.clone() {
             let sources = std::mem::take(&mut self.node_sources);
             self.prepare_nodes(&device, &sources)?;
@@ -83,6 +85,7 @@ impl PresentationGroup {
     }
 }
 struct NodeSurface {
+    host: PreviewHost,
     id: vjay_domain::graph::NodeId,
     preview: Box<dyn GpuPresentation>,
     visible: bool,
@@ -147,16 +150,16 @@ impl GpuPresentation for PresentationGroup {
             surface.preview.set_preview_regions(regions);
             surface
                 .preview
-                .set_hidden(!surface.visible || self.nodes_hidden);
+                .set_hidden(!surface.visible || self.nodes_hidden[surface.host as usize]);
         }
     }
-    fn begin_nodes_frame(&mut self) {
-        for node in &mut self.nodes {
+    fn begin_nodes_frame(&mut self, host: PreviewHost) {
+        for node in self.nodes.iter_mut().filter(|n| n.host == host) {
             node.visible = false;
         }
     }
-    fn finish_nodes_frame(&mut self) {
-        for node in &mut self.nodes {
+    fn finish_nodes_frame(&mut self, host: PreviewHost) {
+        for node in self.nodes.iter_mut().filter(|n| n.host == host) {
             if !node.visible {
                 node.preview.set_hidden(true);
             }
@@ -165,32 +168,33 @@ impl GpuPresentation for PresentationGroup {
     fn prepare_nodes(
         &mut self,
         device: &wgpu::Device,
-        nodes: &[(vjay_domain::graph::NodeId, wgpu::TextureView)],
+        nodes: &[(vjay_domain::graph::NodeId, wgpu::TextureView, PreviewHost)],
     ) -> PortResult<()> {
         self.node_sources.clear();
         self.node_sources.extend_from_slice(nodes);
-        let Some(factory) = self
-            .floating_factory
-            .as_ref()
-            .or(self.node_factory.as_ref())
-        else {
-            return Ok(());
-        };
         let mut old = std::mem::take(&mut self.nodes);
-        for (id, image) in nodes {
-            let mut surface = if let Some(i) = old.iter().position(|n| n.id == *id) {
-                old.swap_remove(i)
-            } else {
-                let mut preview = factory.create()?;
-                preview.set_vsync(false);
-                preview.set_hidden(true);
-                NodeSurface {
-                    id: *id,
-                    preview,
-                    visible: false,
-                    pacing: PreviewPacer::new(self.preview_rates.nodes),
-                }
+        for (id, image, host) in nodes {
+            let Some(factory) = self.floating_factories[*host as usize]
+                .as_ref()
+                .or(self.node_factory.as_ref())
+            else {
+                continue;
             };
+            let mut surface =
+                if let Some(i) = old.iter().position(|n| n.id == *id && n.host == *host) {
+                    old.swap_remove(i)
+                } else {
+                    let mut preview = factory.create()?;
+                    preview.set_vsync(false);
+                    preview.set_hidden(true);
+                    NodeSurface {
+                        id: *id,
+                        host: *host,
+                        preview,
+                        visible: false,
+                        pacing: PreviewPacer::new(self.preview_rates.nodes),
+                    }
+                };
             surface.preview.prepare(device, image)?;
             self.nodes.push(surface);
         }
@@ -204,12 +208,12 @@ impl GpuPresentation for PresentationGroup {
             }
             surface
                 .preview
-                .set_hidden(!surface.visible || self.nodes_hidden);
+                .set_hidden(!surface.visible || self.nodes_hidden[surface.host as usize]);
         }
     }
-    fn set_nodes_hidden(&mut self, hidden: bool) {
-        self.nodes_hidden = hidden;
-        for node in &mut self.nodes {
+    fn set_nodes_hidden(&mut self, host: PreviewHost, hidden: bool) {
+        self.nodes_hidden[host as usize] = hidden;
+        for node in self.nodes.iter_mut().filter(|n| n.host == host) {
             node.preview.set_hidden(hidden || !node.visible);
         }
     }
@@ -221,7 +225,7 @@ impl GpuPresentation for PresentationGroup {
     ) -> PortResult<()> {
         if let Some(node) = self.nodes.get_mut(index)
             && node.visible
-            && !self.nodes_hidden
+            && !self.nodes_hidden[node.host as usize]
             && node.pacing.due(std::time::Instant::now())
         {
             node.preview.encode(device, encoder)?;

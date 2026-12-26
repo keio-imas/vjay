@@ -287,5 +287,6 @@ mod viewport;
 
 mod settings;
 
+mod monitors;
 mod readout;
 mod subpatch;

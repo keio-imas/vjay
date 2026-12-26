@@ -12,6 +12,7 @@ use vjay_application::{
     ports::PortResult,
 };
 use vjay_domain::{graph::NodeId, node::AssetId};
+mod analysis;
 mod decoder;
 mod device;
 mod mixer;
@@ -31,6 +32,7 @@ impl CpalAudioFactory {
 impl AudioFactory for CpalAudioFactory {
     fn create(&self) -> Box<dyn AudioBackend> {
         Box::new(CpalAudio {
+            analysis: Default::default(),
             ffmpeg: self.ffmpeg.clone(),
             ffprobe: self.ffprobe.clone(),
             device_name: String::new(),
@@ -52,6 +54,7 @@ struct Source {
     window: vjay_application::media::PlaybackWindow,
 }
 struct CpalAudio {
+    analysis: analysis::Cache,
     output: vjay_application::preferences::AudioSettings,
     master_volume: Arc<AtomicU32>,
     ffmpeg: PathBuf,
@@ -64,6 +67,9 @@ struct CpalAudio {
     failed: Arc<AtomicBool>,
 }
 impl AudioBackend for CpalAudio {
+    fn analysis(&self, asset: AssetId) -> Option<&Arc<vjay_application::audio::Analysis>> {
+        self.analysis.get(asset)
+    }
     fn media_position(&self, node: NodeId) -> Option<f64> {
         self.sources
             .iter()
@@ -101,6 +107,7 @@ impl AudioBackend for CpalAudio {
             .map(|s| s.worker.duration)
     }
     fn prepare(&mut self, plan: &AudioPlan, assets: &[MediaAsset]) -> PortResult<()> {
+        self.analysis.prepare(plan, assets, &self.ffmpeg);
         let mut keys: Vec<_> = plan
             .routes
             .iter()

@@ -98,6 +98,7 @@ impl WgpuRenderer {
                     (
                         preview.node,
                         candidate.views[plan.steps[preview.step].target].clone(),
+                        preview.host,
                     )
                 })
                 .collect::<Vec<_>>();

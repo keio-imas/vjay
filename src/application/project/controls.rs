@@ -7,6 +7,8 @@ pub struct ControlBinding {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vertical: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seek: Option<crate::workspace::SeekOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reset_value: Option<f32>,
     pub id: u64,
     pub node: NodeId,
@@ -44,6 +46,7 @@ impl Default for ControlBinding {
         Self {
             midi: Default::default(),
             vertical: None,
+            seek: None,
             reset_value: None,
             id: 0,
             node: NodeId(0),
@@ -58,6 +61,16 @@ impl Default for ControlBinding {
             range: None,
             display: Default::default(),
         }
+    }
+}
+
+impl ControlBinding {
+    pub fn seek_options(&self) -> crate::workspace::SeekOptions {
+        let mut options = self.seek.unwrap_or_default();
+        if self.widget == WidgetKind::Waveform && self.seek.is_none() {
+            options.mode = crate::workspace::SeekMode::Off;
+        }
+        options
     }
 }
 
@@ -105,6 +118,13 @@ pub fn valid_control(
                     .is_some_and(|p| a >= p.min && b <= p.max))
     });
     valid
+        && control.seek.is_none_or(|s| s.is_valid())
+        && (!matches!(
+            control.widget,
+            WidgetKind::VideoPreview | WidgetKind::Waveform
+        ) || (control.target == ControlTarget::Parameter
+            && control.parameter == 0
+            && descriptor.capabilities.widget == Some(control.widget)))
         && control.reset_value.is_none_or(f32::is_finite)
         && [control.display.output, control.display.total_output]
             .into_iter()

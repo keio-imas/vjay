@@ -16,7 +16,11 @@ pub struct DesktopRuntime {
     pub outputs: Option<Rc<dyn OutputFactory>>,
 }
 pub trait OutputFactory {
-    fn project_window(&self, window: Option<&Window>) -> PortResult<()>;
+    fn preview_window(
+        &self,
+        host: vjay_application::compiler::PreviewHost,
+        window: Option<&Window>,
+    ) -> PortResult<()>;
 
     fn create(
         &self,

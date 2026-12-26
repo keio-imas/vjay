@@ -11,6 +11,9 @@ use vjay_domain::{
     node::AssetId,
 };
 
+mod analysis;
+pub use analysis::{Analysis, Waveform};
+
 pub struct AudioRoute {
     pub node: NodeId,
     pub asset: AssetId,
@@ -28,18 +31,25 @@ pub struct AudioRoute {
 #[derive(Default)]
 pub struct AudioPlan {
     pub routes: Vec<AudioRoute>,
+    monitors: Vec<analysis::Monitor>,
 }
 impl AudioPlan {
     pub fn compile(graph: &Graph, signals: &SignalEngine) -> PortResult<Self> {
         let inputs = PortBindings::new(graph)?;
         let mut result = Self::default();
         for (output_index, output) in graph.nodes().iter().enumerate() {
-            if !signals
-                .capabilities(output.id)
-                .is_some_and(|c| matches!(c.audio, Some(AudioRecipe::Sink { .. })))
-            {
-                continue;
-            }
+            let mut monitor = match signals.capabilities(output.id).and_then(|c| c.audio) {
+                Some(AudioRecipe::Monitor { .. }) => {
+                    result.monitors.push(analysis::Monitor {
+                        node: output.id,
+                        paths: vec![],
+                        selected: None,
+                    });
+                    result.monitors.last_mut()
+                }
+                Some(AudioRecipe::Sink { .. }) => None,
+                _ => continue,
+            };
             let mut stack = vec![(output_index, Vec::new())];
             while let Some((node_index, gains)) = stack.pop() {
                 let node = &graph.nodes()[node_index];
@@ -55,6 +65,17 @@ impl AudioPlan {
                         let Some(asset) = node.asset else {
                             continue;
                         };
+                        if let Some(tap) = &mut monitor {
+                            if tap.paths.len() >= 64 {
+                                return Err("Audio analysis route limit exceeded".into());
+                            }
+                            tap.paths.push(analysis::Path {
+                                node: id,
+                                asset,
+                                gains,
+                            });
+                            continue;
+                        }
                         if result.routes.len() >= 64 {
                             return Err("Audio route limit exceeded".into());
                         }
@@ -79,6 +100,11 @@ impl AudioPlan {
                                 .parameter(id, media.position)
                                 .ok_or("Media position missing")?,
                         });
+                    }
+                    AudioRecipe::Monitor { input } => {
+                        if let Some(edge) = inputs.source(node_index, input) {
+                            stack.push((edge.node, gains));
+                        }
                     }
                     AudioRecipe::Sink { input, gain } => {
                         if let Some(edge) = inputs.source(node_index, input) {
@@ -124,6 +150,9 @@ impl AudioPlan {
     }
 }
 pub trait AudioBackend {
+    fn analysis(&self, _: AssetId) -> Option<&std::sync::Arc<Analysis>> {
+        None
+    }
     fn media_position(&self, _node: NodeId) -> Option<f64> {
         None
     }

@@ -67,7 +67,13 @@ Expand Control Panel with its four-corner button. At 100% zoom, the two decks fi
    - Click **A / YouTube URL** or **B / YouTube URL** in Control Panel, paste the link,
      click **Apply**, then enable that deck’s **YouTube** switch.
      The switch routes the picture, headphone audio and transport controls together.
-3. Each deck has a Seek slider displaying `hh:mm:ss.fff / hh:mm:ss.fff`, Rate %, Listen,
+3. Check each deck’s preview above its waveform. Both follow the selected source before
+   the crossfader. The waveform shows elapsed and total time, the playhead and estimated BPM.
+   Both decks start in **Relative** mode at 0.1×. Drag to move from the current playhead.
+   A click alone keeps the current position. Click the mode button to cycle through
+   **Relative → Seek off → Absolute**. Adjust the drag multiplier with **−** and **+**
+   or click the number to enter a value. Each deck remembers its settings.
+   Each deck also has Rate %, Listen,
    Loop, Play/Pause, Set cue, Cue, held Nudge −/+, and Jog buttons for ±10 and ±100 ms.
    The playback button lights up while playing and shows **Playing**, **Paused**
    or **Idle** for the selected source. Press it once to switch playback.
@@ -95,7 +101,10 @@ Map playback as a momentary button and BPM Sync as a toggle.
 ### Match a deck to the floor
 
 1. Start playback with **BPM Sync** off and **Rate %** at 100. Enable **Listen** for that deck.
-2. Set **Clip source** to **Tap** and press **Tap clip** on several consecutive beats in the video.
+2. **Clip BPM source** defaults to **Auto**. Wait for analysis to finish and check the
+   estimate against the clip. Listen volume and headphone mute have no effect on detection.
+   If the estimate is missing or off by a factor of two, choose **Tap** and press **Tap clip**
+   on several consecutive beats in the video.
    If you know the original BPM, choose **Manual**, enter it and press **Tap clip** once on a beat.
    Each deck measures intervals in media seconds. Files and YouTube keep separate
    tapped tempos and beat origins on each deck. Manual BPM is shared within a deck.

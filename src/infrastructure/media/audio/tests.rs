@@ -61,6 +61,7 @@ fn native_audio_decodes_modulates_pauses_and_releases_device_only_when_connected
     let mut plan = AudioPlan::compile(&graph, &signals).unwrap();
     plan.update(&signals, &timeline);
     let mut backend = CpalAudio {
+        analysis: Default::default(),
         device_name: String::new(),
         output: Default::default(),
         master_volume: Arc::new(std::sync::atomic::AtomicU32::new(1.0f32.to_bits())),

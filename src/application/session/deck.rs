@@ -1,4 +1,5 @@
 use super::*;
+use crate::audio::Waveform;
 use vjay_domain::transport::TransportAction;
 #[derive(Clone, Copy, Debug)]
 pub struct ClipPosition {
@@ -151,5 +152,38 @@ impl Session {
             };
         }
         Ok(control)
+    }
+
+    pub fn set_seek_options(
+        &mut self,
+        control: Option<u64>,
+        options: crate::workspace::SeekOptions,
+    ) -> PortResult<()> {
+        if !options.is_valid() {
+            return Err("Enter a drag sensitivity from 0.001 to 4".into());
+        }
+        if let Some(id) = control {
+            let mut c = self
+                .project
+                .controls
+                .iter()
+                .find(|c| c.id == id)
+                .cloned()
+                .ok_or("Control no longer exists")?;
+            c.seek = Some(options);
+            self.configure_control(c)
+        } else {
+            let mut workspace = self.project.workspace;
+            workspace.seek = options;
+            self.set_workspace(workspace)
+        }
+    }
+
+    pub fn waveform(&self, node: NodeId) -> Option<Waveform> {
+        let (source, asset) = self.audio_plan.monitored_source(node)?;
+        Some(Waveform {
+            analysis: self.audio.analysis(asset).cloned(),
+            position: self.clip_position(source),
+        })
     }
 }

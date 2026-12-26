@@ -39,6 +39,18 @@ impl Editor {
             .child(self.control_appearance(control, cx))
             .children((0..control.midi_axes()).map(|axis| self.panel_mapping(control, axis, cx)));
         let descriptor = self.session().schema(control.node);
+        let panel = panel.when(self.control_seek(control).is_some(), |e| {
+            e.child(div().text_xs().text_color(rgb(MUTED)).child("Mouse seek"))
+                .child(self.seek_options(Some(control), cx))
+        });
+        if matches!(
+            control.widget,
+            WidgetKind::Waveform | WidgetKind::VideoPreview
+        ) {
+            return panel
+                .child(format!("{} #{}", descriptor.name, control.node.0))
+                .into_any_element();
+        }
         if let ControlTarget::Property(key) = &control.target {
             let label = descriptor
                 .properties
@@ -162,28 +174,32 @@ impl Editor {
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child("Widget"))
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_1()
-                    .children(WidgetKind::ALL.into_iter().map(|widget| {
-                        let mut binding = control.clone();
-                        binding.widget = widget;
-                        button(
-                            SharedString::from(format!("style-{:?}", widget)),
-                            widget.name(),
-                        )
-                        .text_xs()
-                        .px_2()
-                        .when(control.widget == widget, |e| {
-                            e.bg(rgb(ELEVATED)).text_color(rgb(ACCENT))
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            let result = this.session_mut().configure_control(binding.clone());
-                            this.apply(result);
-                            cx.notify();
-                        }))
-                    })),
+                div().flex().flex_wrap().gap_1().children(
+                    WidgetKind::ALL
+                        .into_iter()
+                        .filter(|w| !matches!(w, WidgetKind::VideoPreview | WidgetKind::Waveform))
+                        .map(|widget| {
+                            let mut binding = control.clone();
+                            binding.widget = widget;
+                            button(
+                                SharedString::from(format!("style-{:?}", widget)),
+                                widget.name(),
+                            )
+                            .text_xs()
+                            .px_2()
+                            .when(control.widget == widget, |e| {
+                                e.bg(rgb(ELEVATED)).text_color(rgb(ACCENT))
+                            })
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    let result =
+                                        this.session_mut().configure_control(binding.clone());
+                                    this.apply(result);
+                                    cx.notify();
+                                },
+                            ))
+                        }),
+                ),
             );
         panel
             .when(

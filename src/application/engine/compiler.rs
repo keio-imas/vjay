@@ -58,8 +58,14 @@ pub struct RenderOutput {
     pub slot: usize,
     pub stream: Option<vjay_domain::execution::StreamRequest>,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreviewHost {
+    Project,
+    Controls,
+}
 #[derive(Clone, Debug)]
 pub struct RenderPreview {
+    pub host: PreviewHost,
     pub node: NodeId,
     pub step: usize,
 }
@@ -109,20 +115,22 @@ fn compile_plan(
     } else {
         Vec::new()
     };
-    let mut preview_indices = vec![None; bindings.output_count()];
-    for (index, &root) in roots.iter().enumerate() {
-        preview_indices[bindings.output(root)] = Some(index);
-    }
-    let mut previews = roots
-        .iter()
-        .map(|r| RenderPreview {
-            node: graph.nodes()[r.node].id,
+    let mut preview_indices = vec![Vec::new(); bindings.output_count()];
+    let mut previews = Vec::with_capacity(roots.len());
+    for (index, &(root, node, host)) in roots.iter().enumerate() {
+        preview_indices[bindings.output(root)].push(index);
+        previews.push(RenderPreview {
+            node,
+            host,
             step: 0,
-        })
-        .collect::<Vec<_>>();
+        });
+    }
     let mut live = vec![false; bindings.output_count()];
     let mut program_live = vec![false; bindings.output_count()];
-    let mut stack = roots.into_iter().map(|r| (r, false)).collect::<Vec<_>>();
+    let mut stack = roots
+        .into_iter()
+        .map(|(r, _, _)| (r, false))
+        .collect::<Vec<_>>();
     stack.extend(source.map(|r| (r, true)));
     stack.extend(output_roots.iter().map(|r| (r.source, true)));
     while let Some((key, required)) = stack.pop() {
@@ -195,13 +203,16 @@ fn compile_plan(
                 node: index,
                 port: output,
             })] = Some(steps.len());
-            let preview = preview_indices[bindings.output(OutputRef {
-                node: index,
-                port: output,
-            })];
-            if let Some(p) = preview {
+            let mut extra_previews = std::mem::take(
+                &mut preview_indices[bindings.output(OutputRef {
+                    node: index,
+                    port: output,
+                })],
+            );
+            for &p in &extra_previews {
                 previews[p].step = steps.len();
             }
+            let preview = extra_previews.pop();
             dependencies.push(dependency);
             let operation = node
                 .image(&record.parameters, &record.settings, output)
@@ -214,7 +225,7 @@ fn compile_plan(
             kernels::validate(&operation, descriptor.parameters.len())?;
             steps.push(RenderStep {
                 preview,
-                extra_previews: Vec::new(),
+                extra_previews,
                 program_required: program_live[bindings.output(OutputRef {
                     node: index,
                     port: output,

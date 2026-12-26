@@ -70,16 +70,19 @@ fn live_preview_limits_do_not_throttle_outputs_or_other_preview_roles() {
             view_formats: &[],
         })
         .create_view(&Default::default());
-    let previews = [(NodeId(1), view.clone()), (NodeId(2), view.clone())];
+    let previews = [
+        (NodeId(1), view.clone(), PreviewHost::Project),
+        (NodeId(2), view.clone(), PreviewHost::Controls),
+    ];
     group.prepare_nodes(&device, &previews).unwrap();
     group
-        .set_project_host(Some(Box::new(Factory(
-            instance.clone(),
-            Rc::new(Cell::new(0)),
-        ))))
+        .set_preview_host(
+            PreviewHost::Project,
+            Some(Box::new(Factory(instance.clone(), Rc::new(Cell::new(0))))),
+        )
         .unwrap();
     assert_eq!(group.nodes.len(), 2);
-    group.set_project_host(None).unwrap();
+    group.set_preview_host(PreviewHost::Project, None).unwrap();
     assert_eq!(group.nodes.len(), 2);
     group
         .prepare_outputs(&device, &[(NodeId(3), view.clone())])
@@ -138,14 +141,16 @@ fn live_preview_limits_do_not_throttle_outputs_or_other_preview_roles() {
     draw(&mut group);
     draw(&mut group);
     assert_eq!((program.get(), nodes.get(), outputs.get()), (3, 6, 5));
-    group.set_nodes_hidden(true);
+    group.set_nodes_hidden(PreviewHost::Project, true);
     draw(&mut group);
-    assert_eq!((program.get(), nodes.get(), outputs.get()), (4, 6, 6));
+    assert_eq!((program.get(), nodes.get(), outputs.get()), (4, 7, 6));
     group.set_preview_frame_rates(PreviewFrameRates {
         program: None,
         nodes: Some(30),
     });
-    group.prepare_nodes(&device, &[(NodeId(4), view)]).unwrap();
+    group
+        .prepare_nodes(&device, &[(NodeId(4), view, PreviewHost::Project)])
+        .unwrap();
     let now = Instant::now();
     group.nodes[0].pacing.updated(now);
     assert!(

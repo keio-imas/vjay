@@ -16,6 +16,7 @@ pub(super) enum Target {
     ControlRange(u64),
     MidiMap(u64, usize),
     Sensitivity(u64, usize),
+    SeekSensitivity(Option<u64>, vjay_application::workspace::SeekOptions),
     Number(NodeId, usize),
     Property(NodeId, String),
 }
@@ -141,6 +142,7 @@ impl Editor {
                 .find(|c| c.id == id)
                 .map(|c| c.label.clone())
                 .unwrap_or_default(),
+            Target::SeekSensitivity(_, options) => options.sensitivity().to_string(),
             Target::Sensitivity(id, axis) => self
                 .session()
                 .project()
@@ -291,6 +293,11 @@ impl Editor {
                 }
                 self.session_mut().set_settings(id, settings)
             }
+            Target::SeekSensitivity(control, options) => {
+                let sensitivity = text.trim().parse::<f32>().map_err(|_| "Enter a number")?;
+                self.session_mut()
+                    .set_seek_options(control, options.with_sensitivity(sensitivity))
+            }
             Target::Sensitivity(id, _)
             | Target::MidiMap(id, _)
             | Target::ControlLabel(id)
@@ -374,6 +381,7 @@ impl Editor {
             Target::Osc(_) => "OSC address",
             Target::NodeLabel(_) | Target::ControlLabel(_) => "Label",
             Target::ControlColor(_) => "Color · #RRGGBB",
+            Target::SeekSensitivity(_, _) => "Seek drag sensitivity · 0.001–4×",
             Target::Sensitivity(_, _) => "Sensitivity % · 100 = normal",
             Target::MidiMap(_, _) => "Channel (0 = any), number, input min, input max",
             Target::ControlRange(_) => "Control range · minimum, maximum",

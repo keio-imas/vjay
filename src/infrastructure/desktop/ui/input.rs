@@ -26,11 +26,11 @@ impl Editor {
         let zoom = self.control_scale();
         match self.drag {
             Some(Drag::MediaNudge(_)) => {}
-            Some(Drag::MediaSeek(node, left, width)) => {
-                let r = self
-                    .session_mut()
-                    .seek_clip(node, (pointer.x - left) / width.max(1.0));
-                self.apply(r);
+            Some(Drag::Seek(mut drag)) => {
+                if drag.update(pointer, event.modifiers.shift) {
+                    drag.send(self);
+                }
+                self.drag = Some(Drag::Seek(drag));
             }
             Some(Drag::MediaJog(node, mouse)) => {
                 let factor = if event.modifiers.shift { 0.0003 } else { 0.003 };

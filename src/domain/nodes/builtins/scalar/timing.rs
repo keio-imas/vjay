@@ -79,9 +79,19 @@ pub(crate) fn clip_beat(c: &C<'_>, state: &mut [f64], o: &mut [f32]) {
     if mark > 0. && edges[0] <= 0. {
         tap(clock, elapsed);
     }
-    let bpm = bpm(clock, c.parameters[0], c.parameters[1]);
+    let detected = c.inputs[4].filter(|v| c.parameters[1] >= 1.5 && (20.0..=300.0).contains(v));
+    let (bpm, anchor) = if let Some(rate) = detected {
+        (rate as f64, c.inputs[5].unwrap_or_default() as f64)
+    } else {
+        let source = if c.parameters[1] >= 1.5 {
+            0.
+        } else {
+            c.parameters[1]
+        };
+        (bpm(clock, c.parameters[0], source), clock[0])
+    };
     let period = 60. / bpm;
-    let phase = ((elapsed - clock[0]) / period).rem_euclid(1.);
+    let phase = ((elapsed - anchor) / period).rem_euclid(1.);
     let jog = if align > 0. && edges[1] <= 0. && c.inputs[2].is_some() {
         ((dj - phase + 0.5).rem_euclid(1.) - 0.5) * period
     } else {

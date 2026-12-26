@@ -236,6 +236,12 @@ to presentations. All windows share the GPU device and the compiled plan. Shared
 render once; each output retains its own final texture through the end of the frame.
 Closing a window removes its presentation without changing the patch.
 
+A Video Preview input registers a Control Panel consumer of its producer’s render step.
+The compiler groups preview indices by output so multiple cards and a patch preview
+can share the same texture. Each host tracks its own visibility and child surface factory.
+Moving one panel to another window preserves the other panel’s native surfaces.
+The editor clips each card against the viewport and overlapping controls.
+
 Node previews use the same GPU context. They are encoded after the corresponding node
 and clipped to visible patch regions. Scrolling, overlap masks, and panel bounds belong
 to UI layout, not domain graph coordinates.
@@ -419,7 +425,19 @@ codecs; HDR tone mapping and automatic compatibility transcoding are not impleme
 Native pixel and synchronization tests passed on Windows with a GTX 1080 using two
 H.264 sources, including repeated seeks and a burst of superseded requests.
 
-Audio is optional and requires a route to an audio sink. Cue/headphone output is for the
+Audio monitoring and playback share the compiled source routes. Monitor endpoints
+follow the largest positive upstream gain using the previous signal snapshot.
+The application publishes playhead and analysis values before scalar evaluation.
+Delayed outputs allow a waveform to feed seek requests back to its source. The
+mouse mode and two sensitivity values belong to each saved control binding.
+
+The audio adapter shares one background FFmpeg analysis per active path, up to
+eight assets. It consumes 8 kHz mono PCM in 5 ms windows. Peak storage reduces
+adjacent pairs at 65,536 entries. Onset autocorrelation estimates the tempo and
+phase folding finds the grid offset. Workers publish immutable results and release
+the decoder when the track leaves the active plan. Analysis requires no output device.
+
+Audible playback requires a route to an audio sink. Cue/headphone output is for the
 VJ to monitor material while matching the DJ's independent audio. The audio callback does
 not allocate, lock, decode, or read files; workers supply bounded PCM pages. Device discovery
 runs when the chooser opens, not on every frame.

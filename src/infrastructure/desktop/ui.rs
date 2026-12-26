@@ -44,6 +44,7 @@ mod parameter_drag;
 mod project_io;
 mod projects;
 mod rendering;
+mod seek;
 mod selection;
 mod settings;
 mod status;
@@ -68,7 +69,7 @@ use theme::*;
 enum Drag {
     MediaJog(NodeId, Position),
     MediaNudge(NodeId),
-    MediaSeek(NodeId, f32, f32),
+    Seek(seek::SeekDrag),
     Nodes,
     Pan(Position, Position),
     ControlPan(Point<Pixels>, Point<Pixels>),

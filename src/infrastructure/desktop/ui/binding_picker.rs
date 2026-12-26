@@ -56,6 +56,7 @@ impl Editor {
                 binding.parameter = parameter;
                 binding.target = target.clone();
                 binding.range = None;
+                binding.seek = None;
                 binding.display = Default::default();
                 if matches!(target, ControlTarget::Property(_)) {
                     binding.widget = WidgetKind::Label;

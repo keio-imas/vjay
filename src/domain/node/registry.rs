@@ -96,11 +96,15 @@ fn valid_capabilities(d: &NodeDescriptor) -> bool {
             && d.outputs
                 .get(binding.output)
                 .is_some_and(|p| p.signal == SignalType::Scalar)
-    }) && c.program_output.is_none_or(|i| {
-        d.inputs
-            .get(i)
-            .is_some_and(|p| p.signal == SignalType::Texture)
-    }) && c.momentary_parameter.is_none_or(parameter)
+    }) && [c.program_output, c.panel_preview]
+        .into_iter()
+        .flatten()
+        .all(|i| {
+            d.inputs
+                .get(i)
+                .is_some_and(|p| p.signal == SignalType::Texture)
+        })
+        && c.momentary_parameter.is_none_or(parameter)
         && c.asset_selection_parameter.is_none_or(parameter)
         && c.file_input.is_none_or(|p| {
             d.inputs
@@ -171,6 +175,7 @@ fn valid_capabilities(d: &NodeDescriptor) -> bool {
         && (!c.audio_cue || matches!(c.audio, Some(AudioRecipe::Sink { .. })))
         && c.audio.is_none_or(|audio| match audio {
             AudioRecipe::Source => c.media.is_some(),
+            AudioRecipe::Monitor { input } => audio_input(input),
             AudioRecipe::Sink { input, gain } => audio_input(input) && parameter(gain),
             AudioRecipe::Mix(routes) => routes
                 .iter()

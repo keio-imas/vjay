@@ -7,8 +7,11 @@ impl Editor {
         cx: &Context<Self>,
     ) -> gpui::AnyElement {
         let playhead = self.session().clip_position(video);
-        let seek_bounds = std::rc::Rc::new(std::cell::Cell::new(None::<Bounds<Pixels>>));
-        let paint_bounds = seek_bounds.clone();
+        let target = seek::SeekTarget::clip(
+            video,
+            playhead.map_or(0., |p| p.fraction()),
+            self.session().project().workspace.seek,
+        );
         let label = playhead.map_or_else(
             || "Load a clip to seek".into(),
             |p| {
@@ -61,50 +64,25 @@ impl Editor {
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child(label))
             .child(
-                div()
-                    .id("deck-seek")
-                    .debug_selector(|| "deck-seek".into())
-                    .h(px(18.0))
-                    .w_full()
-                    .bg(rgb(BACKGROUND))
-                    .relative()
-                    .child(
-                        div()
-                            .h_full()
-                            .w(relative(playhead.map_or(0.0, |p| p.fraction())))
-                            .bg(rgb(ACCENT)),
-                    )
-                    .child(
-                        canvas(
-                            move |bounds, _, _| {
-                                paint_bounds.set(Some(bounds));
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .inset_0(),
-                    )
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                            let Some(bounds) = seek_bounds.get() else {
-                                return;
-                            };
-                            window.focus(&this.focus, cx);
-                            this.drag = Some(Drag::MediaSeek(
-                                video,
-                                f32::from(bounds.origin.x),
-                                f32::from(bounds.size.width),
-                            ));
-                            let fraction = f32::from(event.position.x - bounds.origin.x)
-                                / f32::from(bounds.size.width);
-                            let r = this.session_mut().seek_clip(video, fraction);
-                            this.apply(r);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }),
-                    ),
+                self.seek_surface(
+                    div()
+                        .id("deck-seek")
+                        .debug_selector(|| "deck-seek".into())
+                        .h(px(18.0))
+                        .w_full()
+                        .bg(rgb(BACKGROUND))
+                        .relative()
+                        .child(
+                            div()
+                                .h_full()
+                                .w(relative(playhead.map_or(0.0, |p| p.fraction())))
+                                .bg(rgb(ACCENT)),
+                        ),
+                    target,
+                    cx,
+                ),
             )
+            .child(self.seek_options(None, cx))
             .child(
                 div()
                     .id("deck-jog")

@@ -1,6 +1,6 @@
 use super::*;
 use crate::gpu::presentation::{PreviewBounds, PreviewRegion};
-mod regions;
+pub(super) mod regions;
 use vjay_domain::graph::NodeRecord;
 impl Editor {
     pub(super) fn node_preview(

@@ -182,9 +182,9 @@ impl Editor {
                     ..Default::default()
                 },
                 |window, cx| {
-                    if view == View::Project
+                    if let Some(host) = preview_host(view)
                         && let Some(factory) = editor.read(cx).outputs.clone()
-                        && let Err(error) = factory.project_window(Some(window))
+                        && let Err(error) = factory.preview_window(host, Some(window))
                     {
                         editor.update(cx, |this, cx| {
                             this.message = error;
@@ -199,9 +199,9 @@ impl Editor {
                             let editor = root.editor.clone();
                             cx.defer(move |cx| {
                                 editor.update(cx, |this, cx| {
-                                    if view == View::Project
+                                    if let Some(host) = preview_host(view)
                                         && let Some(factory) = &this.outputs
-                                        && let Err(error) = factory.project_window(None)
+                                        && let Err(error) = factory.preview_window(host, None)
                                     {
                                         this.message = error;
                                     }
@@ -228,5 +228,14 @@ impl Editor {
                 });
             }
         });
+    }
+}
+
+fn preview_host(view: View) -> Option<vjay_application::compiler::PreviewHost> {
+    use vjay_application::compiler::PreviewHost;
+    match view {
+        View::Project => Some(PreviewHost::Project),
+        View::Controls => Some(PreviewHost::Controls),
+        _ => None,
     }
 }

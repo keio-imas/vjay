@@ -232,6 +232,30 @@ separates the user's Seek request from the actual Playhead feedback shown by its
 See [Subpatches and media transport](PATCHING_AND_TRANSPORT.md) for setup, graph-triggered
 transport actions, Control Panel seek bars, and named or unnamed patch composition.
 
+### Monitor a deck in Control Panel
+
+Use **Add → Video preview** and connect an image output to **Video Preview → Image**.
+The card follows that output even with the upstream node’s preview switched off.
+Set Zoom on the node to crop into the center. Use separate nodes for multiple cards.
+
+Use **Add → Waveform** and connect the source’s Audio output to **Audio Waveform → Audio**.
+New cards start in **Seek off**. To seek from the waveform, add the two return cables
+in [Waveform seeking](PATCHING_AND_TRANSPORT.md#waveform-seeking) and enable **Absolute**
+or **Relative**. The anime-club template has both return cables on each deck.
+
+Connect the same audio to **Audio BPM Detect**. Send its **BPM** and **Beat offset seconds**
+outputs to **Clip Beat → Detected BPM** and **Beat offset seconds**. Connect the source’s
+**Elapsed seconds** to Clip Beat and choose **Auto**. The detector also publishes **Confidence**
+(0–1) and **Phase** (0–1, wrapping each beat). A zero BPM indicates no estimate.
+Auto falls back to the tapped tempo or the configured BPM until a result is available.
+
+FFmpeg reads the first audio stream from local files and cached URL videos in the background.
+Detection estimates one tempo between 70 and 200 BPM from up to two minutes of audio.
+Variable tempos, weak beats and half-time rhythms can give incorrect estimates.
+Use **Tap** or **Manual** to override them. These nodes follow the source with the highest
+positive gain at a mixer. Connect them before Cue to keep them active while headphones are
+muted. Use **TAP DJ** for the independent floor track.
+
 ### Trigger envelopes
 
 Connect Button **Trigger** → Attack / Release **Gate** → Multiply **A** → Kaleidoscope
@@ -410,13 +434,13 @@ presentation is not implemented. Setup and environment paths are in [BUILD](BUIL
 | Effects | ASCII Art, Data Mosh, Luma key, Chroma key, Strobe, GLSL fragment, Threshold, Vignette |
 | Compositing | Mix, Blend, Composite/Over, Image selector, Grid, Duplicate grid, Mask, Wipe, Output |
 | 3D | 3D Transform, 3D Shape, 3D Tunnel |
-| Controls | Seek Control, Files, Text Value, Text Stream, Slider, Knob, Toggle, Button, XY pad, Number |
+| Controls | Video Preview, Audio Waveform, Seek Control, Files, Text Value, Text Stream, Slider, Knob, Toggle, Button, XY pad, Number |
 | Signals | Null, Constant, LFO, Tap tempo, Smooth, Counter, Value selector, Sample and hold, Attack/Release, Signal noise |
-| Timing | Deck Rate (By ear / BPM ratio), Deck Sync (legacy) |
+| Timing | Clip Beat, Deck Rate (By ear / BPM ratio), Deck Sync (legacy) |
 | Math | Add, Subtract, Multiply, Divide, Modulo, Power, Min/Max, Absolute, Sine, Cosine, Floor, Round, Fraction, Compare, AND/OR/NOT, Quantize, Map range, Clamp, Easing |
 | Organization | Comment, Label, Subpatch, In, Out |
 | Input | Keyboard, MIDI in, OSC in |
-| Audio | Audio gain, Audio mix, Audio Out, Cue/Headphones |
+| Audio | Audio BPM Detect, Audio gain, Audio mix, Audio Out, Cue/Headphones |
 | Video I/O | NDI IN/OUT, Syphon IN/OUT, Spout IN/OUT |
 | External | Ableton Link, PRO DJ LINK, rekordbox History |
 

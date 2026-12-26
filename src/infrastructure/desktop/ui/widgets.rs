@@ -1,3 +1,4 @@
+mod monitors;
 use super::*;
 use vjay_application::project::{ControlBinding, ControlTarget, WidgetKind};
 
@@ -50,6 +51,8 @@ impl Editor {
             && !self.session().parameter_driven(node, parameter);
         let id = SharedString::from(format!("widget-{}", c.id));
         match c.widget {
+            WidgetKind::VideoPreview => self.video_preview(c),
+            WidgetKind::Waveform => self.waveform_widget(c, cx),
             WidgetKind::Menu => div()
                 .size_full()
                 .flex()
@@ -120,6 +123,9 @@ impl Editor {
                             .child(self.session().control_readout(c, 3)),
                     )
                     .when(editable && c.widget == WidgetKind::Slider, |element| {
+                        if let Some(target) = self.control_seek(c) {
+                            return self.seek_surface(element, target, cx);
+                        }
                         element.on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, event: &MouseDownEvent, window, cx| {

@@ -66,6 +66,16 @@ pub(crate) fn register(r: &mut NodeRegistry) {
 
 struct ClipBeat;
 impl crate::node::Node for ClipBeat {
+    fn port_version(&self) -> u32 {
+        1
+    }
+    fn migrate_input_port(&self, input: usize, from: u32) -> usize {
+        if from == 0 && input >= 4 {
+            input.saturating_add(2)
+        } else {
+            input
+        }
+    }
     fn descriptor(&self) -> &'static NodeDescriptor {
         &BEAT
     }
@@ -92,6 +102,8 @@ static BEAT: NodeDescriptor = NodeDescriptor {
         Port::scalar("Tap").optional(),
         Port::scalar("DJ phase").optional(),
         Port::scalar("Align").optional(),
+        Port::scalar("Detected BPM").optional(),
+        Port::scalar("Beat offset seconds").optional(),
     ],
     outputs: &[
         Port::scalar("BPM"),
@@ -100,7 +112,7 @@ static BEAT: NodeDescriptor = NodeDescriptor {
     ],
     parameters: &[
         P::new("BPM", 20., 300., 120.),
-        P::new("BPM source", 0., 1., 0.).choices(&["Tap", "Manual"]),
+        P::new("BPM source", 0., 2., 0.).choices(&["Tap", "Manual", "Auto"]),
         P::new("Clock bank", 0., 1., 0.).choices(&["1", "2"]),
     ],
 };

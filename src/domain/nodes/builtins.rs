@@ -7,6 +7,7 @@ pub(crate) mod scalar;
 
 pub fn registry() -> NodeRegistry {
     let mut registry = NodeRegistry::default();
+    crate::nodes::monitors::register(&mut registry);
     crate::nodes::cast::register(&mut registry);
     crate::composition::register(&mut registry);
     crate::nodes::seek_control::register(&mut registry);
